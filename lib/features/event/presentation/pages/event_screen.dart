@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/url_helper.dart';
 import '../../domain/entities/cultural_event.dart';
+import '../controllers/event_controller.dart';
 
 class EventScreen extends StatefulWidget {
   const EventScreen({this.onOpenProfile, this.openEventName, super.key});
@@ -19,44 +20,12 @@ class _EventScreenState extends State<EventScreen> {
   static const _cream = Color(0xFFFFF7EA);
   static const _terracotta = Color(0xFFA44132);
 
-  static const _events = [
-    _EventItem(
-      name: CulturalEvent.tariTopengName,
-      subtitle: 'Warisan tari topeng khas Malang.',
-      description:
-          'Saksikan tari Topeng Malangan dengan gerak, iringan musik, dan karakter yang khas. Kenali cerita di balik setiap topeng serta pesan simbolik dalam merawat warisan budaya Polowijen.',
-      image: 'assets/images/taritopeng.png',
-      date: '25 Okt 2026',
-      location: 'Kampung Budaya Polowijen, Malang',
-    ),
-    _EventItem(
-      name: CulturalEvent.festivalBatikName,
-      subtitle: 'Ragam batik dan cerita budaya lokal.',
-      description:
-          'Kenali ragam motif batik dan karya perajin Polowijen. Temukan cerita di balik proses membatik serta semangat warga dalam merawat kerajinan dan budaya lokal.',
-      image: 'assets/images/mbatik.png',
-      date: '8 Nov 2026',
-      location: 'Kampung Budaya Polowijen, Malang',
-    ),
-    _EventItem(
-      name: CulturalEvent.megenganNyadranName,
-      subtitle: 'Tradisi syukur dan kebersamaan warga.',
-      description:
-          'Megengan dan Nyadran menjadi ruang untuk bersyukur, mengenang leluhur, dan mempererat kebersamaan. Kenali tradisi warga Polowijen melalui doa bersama dan sajian khas yang penuh makna.',
-      image: 'assets/images/nyadran.png',
-      date: '20 Mar 2027',
-      location: 'Kampung Budaya Polowijen, Malang',
-    ),
-  ];
-
-  _EventItem? _selectedEvent;
-
-  void _openEvent(_EventItem event) => setState(() => _selectedEvent = event);
+  final _controller = EventController();
 
   @override
   void initState() {
     super.initState();
-    _selectEvent(widget.openEventName);
+    _controller.selectByName(widget.openEventName);
   }
 
   @override
@@ -64,19 +33,13 @@ class _EventScreenState extends State<EventScreen> {
     super.didUpdateWidget(oldWidget);
     final eventName = widget.openEventName;
     if (eventName == null || eventName == oldWidget.openEventName) return;
-
-    _selectEvent(eventName);
+    _controller.selectByName(eventName);
   }
 
-  void _selectEvent(String? eventName) {
-    if (eventName == null) return;
-
-    for (final event in _events) {
-      if (event.name == eventName) {
-        _selectedEvent = event;
-        break;
-      }
-    }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -84,9 +47,15 @@ class _EventScreenState extends State<EventScreen> {
     return Scaffold(
       backgroundColor: _cream,
       body: SafeArea(
-        child: _selectedEvent == null
-            ? _buildEventList()
-            : _buildEventDetail(_selectedEvent!),
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            final selected = _controller.selectedEvent;
+            return selected == null
+                ? _buildEventList()
+                : _buildEventDetail(selected);
+          },
+        ),
       ),
     );
   }
@@ -127,7 +96,7 @@ class _EventScreenState extends State<EventScreen> {
                 ),
               ),
               const SizedBox(height: 7),
-              _buildFeaturedEvent(_events.first),
+              _buildFeaturedEvent(_controller.featuredEvent),
               const SizedBox(height: 14),
               const Text(
                 'Jelajahi Kegiatan',
@@ -138,7 +107,7 @@ class _EventScreenState extends State<EventScreen> {
                 ),
               ),
               const SizedBox(height: 7),
-              for (final event in _events.skip(1)) ...[
+              for (final event in _controller.otherEvents) ...[
                 _buildCompactEvent(event),
                 const SizedBox(height: 8),
               ],
@@ -267,19 +236,19 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  Widget _buildFeaturedEvent(_EventItem event) {
+  Widget _buildFeaturedEvent(CulturalEvent event) {
     return Material(
       color: _brown,
       borderRadius: BorderRadius.circular(13),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('featured-event-${event.name}'),
-        onTap: () => _openEvent(event),
+        onTap: () => _controller.open(event),
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              _eventThumbnail(event.image, 74, 78),
+              _eventThumbnail(event.imagePath, 74, 78),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -316,19 +285,19 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  Widget _buildCompactEvent(_EventItem event) {
+  Widget _buildCompactEvent(CulturalEvent event) {
     return Material(
       color: _brown,
       borderRadius: BorderRadius.circular(13),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('event-${event.name}'),
-        onTap: () => _openEvent(event),
+        onTap: () => _controller.open(event),
         child: Padding(
           padding: const EdgeInsets.all(9),
           child: Row(
             children: [
-              _eventThumbnail(event.image, 64, 72),
+              _eventThumbnail(event.imagePath, 64, 72),
               const SizedBox(width: 9),
               Expanded(
                 child: Column(
@@ -347,9 +316,7 @@ class _EventScreenState extends State<EventScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      event.name == 'Megengan & Nyadran'
-                          ? 'Mengenal tradisi masyarakat dalam menyambut Ramadan dan menghormati leluhur.'
-                          : 'Kenali batik khas Polowijen melalui karya dan tradisi lokal.',
+                      event.shortDescription,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -382,10 +349,10 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  Widget _detailButton(_EventItem event, {required bool compact}) {
+  Widget _detailButton(CulturalEvent event, {required bool compact}) {
     return FilledButton.icon(
       key: ValueKey('open-event-${event.name}'),
-      onPressed: () => _openEvent(event),
+      onPressed: () => _controller.open(event),
       style: FilledButton.styleFrom(
         backgroundColor: _terracotta,
         foregroundColor: Colors.white,
@@ -403,7 +370,7 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  Widget _buildEventDetail(_EventItem event) {
+  Widget _buildEventDetail(CulturalEvent event) {
     return Column(
       children: [
         SizedBox(
@@ -412,7 +379,7 @@ class _EventScreenState extends State<EventScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(event.image, fit: BoxFit.cover),
+              Image.asset(event.imagePath, fit: BoxFit.cover),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -435,7 +402,7 @@ class _EventScreenState extends State<EventScreen> {
                   shape: const CircleBorder(),
                   child: IconButton(
                     tooltip: 'Kembali ke daftar event',
-                    onPressed: () => setState(() => _selectedEvent = null),
+                    onPressed: _controller.close,
                     icon: const Icon(Icons.arrow_back, color: _brown),
                   ),
                 ),
@@ -490,7 +457,7 @@ class _EventScreenState extends State<EventScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${event.date} · 15.00 WIB',
+                      '${event.formattedDate} · ${event.time}',
                       style: const TextStyle(
                         color: Color(0xFF75665B),
                         fontSize: 10,
@@ -506,7 +473,7 @@ class _EventScreenState extends State<EventScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              _buildTicketInformation(),
+              _buildTicketInformation(event),
             ],
           ),
         ),
@@ -514,32 +481,32 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  Widget _buildTicketInformation() {
+  Widget _buildTicketInformation(CulturalEvent event) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
         color: _brown,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Kuota',
             style: TextStyle(color: _gold, fontSize: 9),
           ),
           Text(
-            '120 Kursi',
-            style: TextStyle(color: Colors.white, fontSize: 11),
+            '${event.quota} Kursi',
+            style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
-          SizedBox(height: 10),
-          Text(
+          const SizedBox(height: 10),
+          const Text(
             'Harga Tiket',
             style: TextStyle(color: _gold, fontSize: 9),
           ),
           Text(
-            'Rp. 50.000 / Orang',
-            style: TextStyle(color: Colors.white, fontSize: 11),
+            event.formattedPrice,
+            style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
         ],
       ),
@@ -552,22 +519,4 @@ class _EventScreenState extends State<EventScreen> {
       UrlHelper.showLaunchError(context, 'Peta tidak dapat dibuka.');
     }
   }
-}
-
-class _EventItem {
-  const _EventItem({
-    required this.name,
-    required this.subtitle,
-    required this.description,
-    required this.image,
-    required this.date,
-    required this.location,
-  });
-
-  final String name;
-  final String subtitle;
-  final String description;
-  final String image;
-  final String date;
-  final String location;
 }

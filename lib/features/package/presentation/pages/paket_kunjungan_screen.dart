@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/config/routes.dart';
 import '../../../../core/config/theme.dart';
-import '../../domain/entities/visit_package.dart';
+import '../../../../core/utils/url_helper.dart';
+import '../../domain/entities/package_entities.dart';
+import '../controller/package_controller.dart';
 
 class PaketKunjunganScreen extends StatefulWidget {
   const PaketKunjunganScreen({super.key});
@@ -13,129 +14,49 @@ class PaketKunjunganScreen extends StatefulWidget {
 }
 
 class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
-  static const _packages = [
-    VisitPackage(
-      name: 'Paket Sambang Kampung',
-      description: 'Jelajahi budaya dan keseharian warga Polowijen.',
-      pricePerPerson: 50000,
-      duration: '3 jam',
-      facilities: ['Pemandu lokal', 'Dokumentasi', 'Edukasi budaya'],
-      imageAsset: 'assets/images/festivalkampung.jpeg',
-    ),
-    VisitPackage(
-      name: 'Paket Jelajah Budaya',
-      description: 'Kenali sejarah dan tradisi Kampung Budaya Polowijen.',
-      pricePerPerson: 35000,
-      duration: '2 jam',
-      facilities: ['Pemandu lokal', 'Edukasi budaya'],
-      imageAsset: 'assets/images/nyadran.png',
-    ),
-    VisitPackage(
-      name: 'Paket Tari Tradisi',
-      description: 'Saksikan dan pelajari ragam tari tradisional Malang.',
-      pricePerPerson: 50000,
-      duration: '2 jam',
-      facilities: ['Pertunjukan tari', 'Pemandu lokal'],
-      imageAsset: 'assets/images/taritopeng.png',
-    ),
-    VisitPackage(
-      name: 'Paket Belajar Topeng',
-      description: 'Belajar mengenal dan mewarnai topeng Malangan.',
-      pricePerPerson: 50000,
-      duration: '2 jam',
-      facilities: ['Topeng', 'Alat dan bahan', 'Pemandu'],
-      imageAsset: 'assets/images/topeng.jpg',
-    ),
-    VisitPackage(
-      name: 'Paket Sinau Budaya',
-      description: 'Pengalaman belajar budaya bersama warga setempat.',
-      pricePerPerson: 35000,
-      duration: '2 jam',
-      facilities: ['Pemandu lokal', 'Edukasi budaya'],
-      imageAsset: 'assets/images/gamelan.png',
-    ),
-  ];
-
-  static const _activities = [
-    _RoutineActivity(
-      name: 'Sarasehan Budaya Malang',
-      day: 'Jumat',
-      time: '19.00–21.00',
-      description: 'Berbagi pengalaman, melihat kehidupan serta melestarikan '
-          'kesenian dan budaya di Kampung Polowijen.',
-      imageAsset: 'assets/images/nyadran.png',
-    ),
-    _RoutineActivity(
-      name: 'Bantengan/Jaranan',
-      day: 'Sabtu',
-      time: '19.00–21.00',
-      description: 'Menyaksikan kesenian Bantengan dan Jaranan yang tumbuh di '
-          'tengah masyarakat Kampung Polowijen.',
-      imageAsset: 'assets/images/festivalkampung.jpeg',
-    ),
-    _RoutineActivity(
-      name: 'Gladhi Tari Tradisi',
-      day: 'Minggu',
-      time: '15.00–17.00',
-      description: 'Latihan tari tradisional untuk mengenal gerak dan cerita '
-          'di balik kesenian Malang.',
-      imageAsset: 'assets/images/taritopeng.png',
-    ),
-    _RoutineActivity(
-      name: 'Hasta Karya/Liwetan',
-      day: 'Sabtu',
-      time: '10.00–12.00',
-      description: 'Berkegiatan kreatif dan menikmati kebersamaan melalui '
-          'tradisi warga Kampung Polowijen.',
-      imageAsset: 'assets/images/mbatik.png',
-    ),
-    _RoutineActivity(
-      name: 'Gladhi Tari Topeng',
-      day: 'Minggu',
-      time: '15.00–17.00',
-      description: 'Belajar dasar tari topeng dan mengenal karakter dalam '
-          'kesenian Topeng Malangan.',
-      imageAsset: 'assets/images/topeng.jpg',
-    ),
-    _RoutineActivity(
-      name: 'Sinau Budaya',
-      day: 'Minggu',
-      time: '09.00–11.00',
-      description: 'Belajar tradisi, sejarah, dan cerita budaya langsung '
-          'bersama warga setempat.',
-      imageAsset: 'assets/images/gamelan.png',
-    ),
-  ];
-
   static const _cream = Color(0xFFFFF7EA);
   static const _cardBrown = Color(0xFF4B291F);
   static const _terracotta = Color(0xFFA44132);
 
-  int _selectedTab = 0;
-  VisitPackage? _selectedPackage;
+  final _controller = PackageController();
 
-  String _formatPrice(int price) =>
-      NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0)
-          .format(price);
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final package = _selectedPackage;
-    return Scaffold(
-      backgroundColor: _cream,
-      appBar: AppBar(
-        backgroundColor: _cream,
-        leading: package == null
-            ? null
-            : IconButton(
-                tooltip: 'Kembali ke paket',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(() => _selectedPackage = null),
-              ),
-        title: Text(package == null ? 'Paket Kunjungan' : 'Detail Paket'),
-      ),
-      body:
-          package == null ? _buildPackageList() : _buildPackageDetail(package),
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final package = _controller.selectedPackage;
+        final activity = _controller.selectedActivity;
+        if (activity != null) {
+          return Scaffold(
+            backgroundColor: _cream,
+            body: SafeArea(child: _buildActivityDetail(activity)),
+          );
+        }
+        return Scaffold(
+          backgroundColor: _cream,
+          appBar: AppBar(
+            backgroundColor: _cream,
+            leading: package == null
+                ? null
+                : IconButton(
+                    tooltip: 'Kembali ke paket',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: _controller.closePackage,
+                  ),
+            title: Text(package == null ? 'Paket Kunjungan' : 'Detail Paket'),
+          ),
+          body: package == null
+              ? _buildPackageList()
+              : _buildPackageDetail(package),
+        );
+      },
     );
   }
 
@@ -148,7 +69,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: _buildTabs(),
         ),
-        if (_selectedTab == 0) ...[
+        if (_controller.isPackageTab) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
@@ -162,7 +83,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: GridView.builder(
-              itemCount: _packages.length,
+              itemCount: _controller.packages.length,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -172,7 +93,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
                 childAspectRatio: 0.82,
               ),
               itemBuilder: (context, index) =>
-                  _buildPackageCard(_packages[index]),
+                  _buildPackageCard(_controller.packages[index]),
             ),
           ),
         ] else
@@ -208,9 +129,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _selectedTab == 0
-                      ? 'Pengenalan Tari\nTopeng Tradisi'
-                      : 'Jadwal Kegiatan\nKampung Budaya',
+                  _controller.heroTitle,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 21,
@@ -220,9 +139,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _selectedTab == 0
-                      ? 'Warisan leluhur yang penuh makna seni dan sejarah.'
-                      : 'Temukan kegiatan budaya rutin bersama warga.',
+                  _controller.heroSubtitle,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -270,10 +187,10 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
   }
 
   Widget _buildTabButton(String label, int tabIndex) {
-    final isSelected = _selectedTab == tabIndex;
+    final isSelected = _controller.selectedTab == tabIndex;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _selectedTab = tabIndex),
+        onTap: () => _controller.selectTab(tabIndex),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.center,
@@ -300,7 +217,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
       borderRadius: BorderRadius.circular(13),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => setState(() => _selectedPackage = package),
+        onTap: () => _controller.openPackage(package),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -328,7 +245,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${_formatPrice(package.pricePerPerson)} / orang',
+                    '${_controller.formatPrice(package.pricePerPerson)} / orang',
                     style: const TextStyle(
                       color: Color(0xFFEAC47B),
                       fontSize: 10,
@@ -346,7 +263,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
   Widget _buildRoutineCards() {
     return Column(
       children: [
-        for (final activity in _activities) ...[
+        for (final activity in _controller.activities) ...[
           _buildRoutineCard(activity),
           const SizedBox(height: 10),
         ],
@@ -354,13 +271,13 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
     );
   }
 
-  Widget _buildRoutineCard(_RoutineActivity activity) {
+  Widget _buildRoutineCard(RoutineActivity activity) {
     return Material(
       color: _cardBrown,
       borderRadius: BorderRadius.circular(15),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showActivityDetails(activity),
+        onTap: () => _controller.openActivity(activity),
         child: SizedBox(
           height: 94,
           child: Row(
@@ -379,7 +296,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 8, 10, 8),
+                  padding: const EdgeInsets.fromLTRB(2, 6, 10, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -470,7 +387,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${_formatPrice(package.pricePerPerson)} / orang · '
+                '${_controller.formatPrice(package.pricePerPerson)} / orang · '
                 '${package.duration}',
                 style: const TextStyle(color: _cardBrown, fontSize: 13),
               ),
@@ -550,168 +467,148 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
     );
   }
 
-  Future<void> _showActivityDetails(_RoutineActivity activity) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: _cream,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC9BBA5),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
+  Widget _buildActivityDetail(RoutineActivity activity) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 225,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(activity.imageAsset, fit: BoxFit.cover),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x44000000),
+                      Colors.transparent,
+                      _cream,
+                    ],
+                    stops: [0, 0.55, 1],
                   ),
                 ),
-                const SizedBox(height: 14),
-                Center(
-                  child: Text(
-                    'Detail Kegiatan',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: _cardBrown,
-                          fontWeight: FontWeight.w700,
-                        ),
+              ),
+              Positioned(
+                left: 12,
+                top: 10,
+                child: Material(
+                  color: _cream.withValues(alpha: 0.95),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Kembali ke jadwal rutin',
+                    onPressed: _controller.closeActivity,
+                    icon: const Icon(Icons.arrow_back, color: _cardBrown),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        activity.imageAsset,
-                        width: 76,
-                        height: 76,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            activity.name,
-                            style: const TextStyle(
-                              color: _cardBrown,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          _detailLine(
-                            Icons.calendar_today_outlined,
-                            '${activity.day}, ${activity.time}',
-                          ),
-                          _detailLine(Icons.place_outlined, 'Bebas'),
-                          _detailLine(
-                            Icons.check_circle_outline,
-                            'Gratis dan terbuka untuk umum',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 26),
-                const Text(
-                  'Tentang Acara',
-                  style: TextStyle(
-                    color: _cardBrown,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  activity.description,
+              ),
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 10,
+                child: Text(
+                  activity.name,
                   style: const TextStyle(
                     color: _cardBrown,
-                    fontSize: 11,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Fasilitas & Kegiatan',
-                  style: TextStyle(
-                    color: _cardBrown,
+                    fontSize: 21,
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _ActivityFacility(
-                      icon: Icons.account_balance_outlined,
-                      label: 'Diskusi\nBudaya',
-                    ),
-                    _ActivityFacility(
-                      icon: Icons.theater_comedy_outlined,
-                      label: 'Seni\nTopeng',
-                    ),
-                    _ActivityFacility(
-                      icon: Icons.camera_alt_outlined,
-                      label: 'Dokumentasi',
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+            children: [
+              const Text(
+                'Kegiatan rutin Kampung Budaya Polowijen.',
+                style: TextStyle(color: Color(0xFF75665B), fontSize: 11),
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                'Tentang Kegiatan',
+                style: TextStyle(
+                  color: _cardBrown,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                activity.description,
+                style: const TextStyle(
+                  color: Color(0xFF75665B),
+                  fontSize: 11,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${activity.day} · ${activity.time} WIB',
+                      style: const TextStyle(
+                        color: Color(0xFF75665B),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Petunjuk lokasi',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _openLocation,
+                    icon: const Icon(Icons.map_outlined, color: _cardBrown),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildActivityInfo(activity),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _detailLine(IconData icon, String label) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(
+  Widget _buildActivityInfo(RoutineActivity activity) {
+    const gold = Color(0xFFC99B45);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        color: _cardBrown,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 12, color: _cardBrown),
-          const SizedBox(width: 5),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(color: _cardBrown, fontSize: 10),
-            ),
+          const Text('Jadwal', style: TextStyle(color: gold, fontSize: 9)),
+          Text(
+            'Setiap ${activity.day}',
+            style: const TextStyle(color: Colors.white, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          const Text('Biaya', style: TextStyle(color: gold, fontSize: 9)),
+          const Text(
+            'Gratis dan terbuka untuk umum',
+            style: TextStyle(color: Colors.white, fontSize: 11),
           ),
         ],
       ),
     );
   }
-}
 
-class _RoutineActivity {
-  const _RoutineActivity({
-    required this.name,
-    required this.day,
-    required this.time,
-    required this.description,
-    required this.imageAsset,
-  });
-
-  final String name;
-  final String day;
-  final String time;
-  final String description;
-  final String imageAsset;
+  Future<void> _openLocation() async {
+    final launched =
+        await UrlHelper.openMaps('Kampung Budaya Polowijen, Malang');
+    if (!launched && mounted) {
+      UrlHelper.showLaunchError(context, 'Peta tidak dapat dibuka.');
+    }
+  }
 }
 
 class _BannerDot extends StatelessWidget {
@@ -731,34 +628,3 @@ class _BannerDot extends StatelessWidget {
     );
   }
 }
-
-class _ActivityFacility extends StatelessWidget {
-  const _ActivityFacility({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 76,
-      child: Column(
-        children: [
-          Icon(icon, color: _detailBrown, size: 22),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _detailBrown,
-              fontSize: 9,
-              height: 1.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-const _detailBrown = Color(0xFF4B291F);

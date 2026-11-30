@@ -4,9 +4,8 @@ class VisitPackage {
     required this.description,
     required this.pricePerPerson,
     required this.duration,
-    this.facilities = const [],
+    required this.facilities,
     this.imageAsset,
-    this.imageUrl,
   });
 
   final String name;
@@ -15,5 +14,20 @@ class VisitPackage {
   final String duration;
   final List<String> facilities;
   final String? imageAsset;
-  final String? imageUrl;
+}
+
+class RoutineActivity {
+  const RoutineActivity({
+    required this.name,
+    required this.day,
+    required this.time,
+    required this.description,
+    required this.imageAsset,
+  });
+
+  final String name;
+  final String day;
+  final String time;
+  final String description;
+  final String imageAsset;
 }
