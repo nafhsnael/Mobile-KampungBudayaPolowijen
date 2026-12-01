@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../../core/config/routes.dart';
 import '../../../../core/config/theme.dart';
 import '../../../../core/utils/url_helper.dart';
 import '../../domain/entities/package_entities.dart';
@@ -296,7 +296,7 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 6, 10, 6),
+                  padding: const EdgeInsets.fromLTRB(2, 8, 10, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -419,10 +419,14 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.bookingForm),
-                  child: const Text('Pesan Paket'),
+                child: FilledButton.icon(
+                  onPressed: () => _orderViaWhatsApp(package),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFA64032),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text('Pesan via WhatsApp'),
                 ),
               ),
             ],
@@ -430,6 +434,29 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _orderViaWhatsApp(VisitPackage package) async {
+    try {
+      final launched = await UrlHelper.openWhatsApp(
+        PackageController.whatsappNumber,
+        message: _controller.orderMessage(package),
+      );
+      if (!launched && mounted) {
+        UrlHelper.showLaunchError(
+          context,
+          'WhatsApp tidak dapat dibuka. Silakan coba lagi.',
+        );
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Gagal membuka WhatsApp: $error');
+      if (mounted) {
+        UrlHelper.showLaunchError(
+          context,
+          'Terjadi kendala saat membuka WhatsApp. Silakan coba lagi.',
+        );
+      }
+    }
   }
 
   Widget _buildBullet(String label) {

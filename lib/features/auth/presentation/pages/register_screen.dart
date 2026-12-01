@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/config/routes.dart';
-import '../../../../core/utils/session_storage.dart';
+import '../controller/register_controller.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -18,15 +17,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const _mutedRed = Color(0xFFA43E32);
   static const _mutedText = Color(0xFFD8C9B9);
 
+  final _controller = RegisterController();
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmationController = TextEditingController();
-
-  bool _isLoading = false;
-  bool _obscurePassword = true;
-  bool _obscureConfirmation = true;
 
   @override
   void dispose() {
@@ -34,42 +30,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmationController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   Future<void> _register() async {
-    if (_isLoading || !_formKey.currentState!.validate()) {
-      return;
-    }
+    if (_controller.isLoading || !_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    setState(() => _isLoading = true);
     final userName = _nameController.text.trim();
 
-    try {
-      final saved = await SessionStorage.saveSession(userName);
-      if (!mounted) {
-        return;
-      }
-      if (!saved) {
-        _showMessage('Akun gagal disimpan. Silakan coba lagi.');
-        return;
-      }
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.main,
-        (_) => false,
-        arguments: userName,
-      );
-    } on PlatformException {
-      if (mounted) {
-        _showMessage('Penyimpanan akun tidak dapat diakses.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    final result = await _controller.register(
+      name: userName,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+
+    if (!result.success) {
+      _showMessage(result.message);
+      return;
     }
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.main,
+      (_) => false,
+      arguments: result.session?.name ?? userName,
+    );
   }
 
   void _showMessage(String message) {
@@ -126,6 +113,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     final safeTop = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
@@ -224,12 +218,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   hint: 'Nama Lengkap',
                                   icon: Icons.person_outline,
                                 ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Nama lengkap wajib diisi';
-                                  }
-                                  return null;
-                                },
+                                validator: _controller.validateName,
                               ),
                               const SizedBox(height: 11),
                               TextFormField(
@@ -245,23 +234,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   hint: 'Email',
                                   icon: Icons.mail_outline,
                                 ),
-                                validator: (value) {
-                                  final email = value?.trim() ?? '';
-                                  if (email.isEmpty) {
-                                    return 'Email wajib diisi';
-                                  }
-                                  if (!RegExp(
-                                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                  ).hasMatch(email)) {
-                                    return 'Masukkan email yang valid';
-                                  }
-                                  return null;
-                                },
+                                validator: _controller.validateEmail,
                               ),
                               const SizedBox(height: 11),
                               TextFormField(
                                 controller: _passwordController,
-                                obscureText: _obscurePassword,
+                                obscureText: _controller.obscurePassword,
                                 textInputAction: TextInputAction.next,
                                 autofillHints: const [
                                   AutofillHints.newPassword,
@@ -274,24 +252,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   hint: 'Password',
                                   icon: Icons.lock_outline,
                                   suffix: _visibilityButton(
-                                    _obscurePassword,
-                                    () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
+                                    _controller.obscurePassword,
+                                    _controller.toggleObscurePassword,
                                   ),
                                 ),
-                                validator: (value) {
-                                  if (value == null || value.length < 6) {
-                                    return 'Password minimal 6 karakter';
-                                  }
-                                  return null;
-                                },
+                                validator: _controller.validatePassword,
                               ),
                               const SizedBox(height: 11),
                               TextFormField(
                                 controller: _confirmationController,
-                                obscureText: _obscureConfirmation,
+                                obscureText: _controller.obscureConfirmation,
                                 textInputAction: TextInputAction.done,
                                 onFieldSubmitted: (_) => _register(),
                                 style: const TextStyle(
@@ -302,22 +272,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   hint: 'Konfirmasi Password',
                                   icon: Icons.lock_outline,
                                   suffix: _visibilityButton(
-                                    _obscureConfirmation,
-                                    () => setState(
-                                      () => _obscureConfirmation =
-                                          !_obscureConfirmation,
-                                    ),
+                                    _controller.obscureConfirmation,
+                                    _controller.toggleObscureConfirmation,
                                   ),
                                 ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Konfirmasi password wajib diisi';
-                                  }
-                                  if (value != _passwordController.text) {
-                                    return 'Konfirmasi password tidak cocok';
-                                  }
-                                  return null;
-                                },
+                                validator: (value) =>
+                                    _controller.validateConfirmation(
+                                  value,
+                                  _passwordController.text,
+                                ),
                               ),
                             ],
                           ),
@@ -328,7 +291,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             width: 170,
                             height: 32,
                             child: ElevatedButton(
-                              onPressed: _isLoading ? null : _register,
+                              onPressed:
+                                  _controller.isLoading ? null : _register,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _gold,
                                 foregroundColor: Colors.white,
@@ -339,7 +303,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 minimumSize: const Size(0, 32),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: _isLoading
+                              child: _controller.isLoading
                                   ? const SizedBox(
                                       width: 18,
                                       height: 18,

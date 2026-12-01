@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/visitor_review.dart';
+import '../controller/home_controller.dart';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     this.userName,
@@ -26,21 +29,13 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _cream = Color(0xFFFFF7EA);
   static const _terracotta = Color(0xFFA44132);
 
-  int _bannerIndex = 0;
-  final List<_VisitorReview> _visitorReviews = [
-    _VisitorReview(
-      name: 'nailaism',
-      comment: 'saya suka melakukan aktivitas disini sangat seru',
-      rating: 5,
-      submittedAt: DateTime(2026, 10, 8),
-    ),
-    _VisitorReview(
-      name: 'zee',
-      comment: 'benar benar pengalaman berharga bagi saya',
-      rating: 5,
-      submittedAt: DateTime(2026, 10, 8),
-    ),
-  ];
+  final _controller = HomeController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _navigateToTab(int index) => widget.onNavigateToTab?.call(index);
 
@@ -66,15 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _searchDestination(String query) {
-    final value = query.toLowerCase();
-    if (value.contains('umkm') || value.contains('produk')) {
-      _navigateToTab(1);
-    } else if (value.contains('paket') || value.contains('kunjungan')) {
-      _navigateToTab(2);
-    } else if (value.contains('event') ||
-        value.contains('tari') ||
-        value.contains('budaya')) {
-      _navigateToTab(3);
+    final tab = _controller.searchDestinationTab(query);
+    if (tab != null) {
+      _navigateToTab(tab);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Coba cari event, UMKM, atau paket.')),
@@ -88,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     var selectedRating = 0;
     String? validationMessage;
 
-    final review = await showDialog<_VisitorReview>(
+    final review = await showDialog<VisitorReview>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
@@ -237,25 +226,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         onPressed: () {
-                          final comment = visitorComment.trim();
-                          if (selectedRating == 0 || comment.isEmpty) {
-                            setDialogState(() {
-                              validationMessage = selectedRating == 0
-                                  ? 'Pilih rating bintang terlebih dahulu.'
-                                  : 'Ulasan tidak boleh kosong.';
-                            });
+                          final message = _controller.validateReview(
+                            rating: selectedRating,
+                            comment: visitorComment,
+                          );
+                          if (message != null) {
+                            setDialogState(() => validationMessage = message);
                             return;
                           }
 
                           Navigator.pop(
                             dialogContext,
-                            _VisitorReview(
-                              name: visitorName.trim().isEmpty
-                                  ? 'Pengunjung'
-                                  : visitorName.trim(),
-                              comment: comment,
+                            _controller.createReview(
+                              name: visitorName,
+                              comment: visitorComment,
                               rating: selectedRating,
-                              submittedAt: DateTime.now(),
                             ),
                           );
                         },
@@ -276,20 +261,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (review == null || !mounted) return;
 
-    setState(() => _visitorReviews.insert(0, review));
+    await _controller.addReview(review);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Terima kasih atas ulasanmu!')),
     );
   }
 
   void _showReviews() {
-    final averageRating = _visitorReviews.isEmpty
-        ? 0.0
-        : _visitorReviews.fold<double>(
-              0,
-              (total, review) => total + review.rating,
-            ) /
-            _visitorReviews.length;
+    final reviews = _controller.reviews;
+    final averageRating = _controller.averageRating;
 
     showDialog<void>(
       context: context,
@@ -345,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 5),
                               Text(
                                 '${averageRating.toStringAsFixed(1)} / 5 '
-                                'dari ${_visitorReviews.length} ulasan',
+                                'dari ${reviews.length} ulasan',
                                 style: const TextStyle(
                                   color: _brown,
                                   fontSize: 11,
@@ -365,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Divider(height: 1, color: Color(0xFFE8DDD0)),
                   Padding(
                     padding: const EdgeInsets.all(18),
-                    child: _visitorReviews.isEmpty
+                    child: reviews.isEmpty
                         ? const Text(
                             'Belum ada ulasan pengunjung.',
                             style: TextStyle(color: _brown),
@@ -377,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               return GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
-                                itemCount: _visitorReviews.length,
+                                itemCount: reviews.length,
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: columnCount,
@@ -386,9 +367,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   mainAxisSpacing: 12,
                                 ),
                                 itemBuilder: (context, index) =>
-                                    _buildVisitorReviewCard(
-                                  _visitorReviews[index],
-                                ),
+                                    _buildVisitorReviewCard(reviews[index]),
                               );
                             },
                           ),
@@ -424,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildVisitorReviewCard(_VisitorReview review) {
+  Widget _buildVisitorReviewCard(VisitorReview review) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -461,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 5),
           Text(
-            _formatReviewDate(review.submittedAt),
+            review.formattedDate,
             style: const TextStyle(color: _brown, fontSize: 9),
           ),
           const SizedBox(height: 10),
@@ -482,26 +461,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  String _formatReviewDate(DateTime date) {
-    const monthNames = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    return '${date.day} ${monthNames[date.month - 1]} ${date.year}';
-  }
-
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       backgroundColor: _cream,
       body: SafeArea(
@@ -609,10 +577,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBanner() {
-    const banners = [
-      ('assets/images/gamelan.png', 'Jelajahi Sekarang'),
-      ('assets/images/taritopeng.png', 'Kenali Tari Topeng'),
-    ];
+    final banners = _controller.banners;
+    final bannerIndex = _controller.bannerIndex;
 
     return SizedBox(
       height: 176,
@@ -623,9 +589,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             PageView.builder(
               itemCount: banners.length,
-              onPageChanged: (index) => setState(() => _bannerIndex = index),
+              onPageChanged: _controller.setBannerIndex,
               itemBuilder: (context, index) => Image.asset(
-                banners[index].$1,
+                banners[index].image,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: _brown,
@@ -658,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   minimumSize: const Size(0, 40),
                 ),
                 onPressed: widget.onOpenExplore ?? () => _navigateToTab(3),
-                child: Text(banners[_bannerIndex].$2),
+                child: Text(banners[bannerIndex].label),
               ),
             ),
             Positioned(
@@ -670,10 +636,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   (index) => AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     margin: const EdgeInsets.only(left: 5),
-                    width: index == _bannerIndex ? 16 : 6,
+                    width: index == bannerIndex ? 16 : 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: index == _bannerIndex ? _gold : Colors.white70,
+                      color: index == bannerIndex ? _gold : Colors.white70,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -952,18 +918,4 @@ class _ReviewFieldLabel extends StatelessWidget {
       ),
     );
   }
-}
-
-class _VisitorReview {
-  const _VisitorReview({
-    required this.name,
-    required this.comment,
-    required this.rating,
-    required this.submittedAt,
-  });
-
-  final String name;
-  final String comment;
-  final int rating;
-  final DateTime submittedAt;
 }

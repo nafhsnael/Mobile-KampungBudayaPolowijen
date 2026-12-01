@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/config/routes.dart';
-import '../../../../core/utils/session_storage.dart';
 import '../../domain/entities/app_user.dart';
+import '../controller/profile_controller.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -29,12 +28,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _brown = Color(0xFF4B291F);
   static const _terracotta = Color(0xFFA44132);
 
+  final _controller = ProfileController();
   late final TextEditingController _nameController;
   final _emailController =
       TextEditingController(text: ProfileScreen.placeholderUser.email);
   final _passwordController = TextEditingController();
   final _confirmationController = TextEditingController();
-  bool? _isLoggedIn;
 
   @override
   void initState() {
@@ -45,92 +44,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadSession();
   }
 
-  Future<void> _loadSession() async {
-    try {
-      final isLoggedIn = await SessionStorage.isLoggedIn();
-      final userName = isLoggedIn
-          ? widget.userName ?? await SessionStorage.getUserName()
-          : null;
-      if (!mounted) return;
-      setState(() {
-        _isLoggedIn = isLoggedIn;
-        if (isLoggedIn && userName != null) {
-          _nameController.text = userName;
-        }
-      });
-    } on PlatformException {
-      if (mounted) {
-        setState(() => _isLoggedIn = false);
-        _showMessage('Status login tidak dapat diperiksa.');
-      }
-    }
-  }
-
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmationController.dispose();
+    _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSession() async {
+    final error = await _controller.loadSession(
+      initialUserName: widget.userName,
+    );
+    if (!mounted) return;
+    final name = _controller.userName;
+    if (_controller.isLoggedIn == true && name != null) {
+      _nameController.text = name;
+    }
+    if (error != null) _showMessage(error);
   }
 
   Future<void> _saveProfile() async {
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      _showMessage('Nama lengkap wajib diisi.');
-      return;
-    }
-
-    final password = _passwordController.text;
-    final confirmation = _confirmationController.text;
-    if (password.isNotEmpty || confirmation.isNotEmpty) {
-      if (password.length < 6) {
-        _showMessage('Password minimal 6 karakter.');
-        return;
-      }
-      if (password != confirmation) {
-        _showMessage('Konfirmasi password tidak cocok.');
-        return;
-      }
-      _showMessage('Pengubahan password belum tersedia.');
-      return;
-    }
-
-    try {
-      final saved = await SessionStorage.updateUserName(name);
-      if (!mounted) return;
-      if (!saved) {
-        _showMessage('Profil gagal disimpan. Silakan coba lagi.');
-        return;
-      }
-      widget.onUserNameChanged?.call(name);
-      _showMessage('Profil berhasil disimpan.');
-    } on PlatformException {
-      if (mounted) {
-        _showMessage('Penyimpanan profil tidak dapat diakses.');
-      }
-    }
+    final result = await _controller.saveProfile(
+      name: name,
+      password: _passwordController.text,
+      confirmation: _confirmationController.text,
+    );
+    if (!mounted) return;
+    if (result.success) widget.onUserNameChanged?.call(name);
+    _showMessage(result.message);
   }
 
   Future<void> _logout() async {
-    try {
-      final cleared = await SessionStorage.clearSession();
-      if (!mounted) return;
-      if (!cleared) {
-        _showMessage('Sesi gagal dihapus. Silakan coba lagi.');
-        return;
-      }
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.login,
-        (_) => false,
-      );
-    } on PlatformException {
-      if (mounted) {
-        _showMessage('Penyimpanan sesi tidak dapat diakses.');
-      }
+    final result = await _controller.logout();
+    if (!mounted) return;
+    if (!result.success) {
+      _showMessage(result.message);
+      return;
     }
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.login,
+      (_) => false,
+    );
   }
 
   void _openLogin() {
@@ -165,13 +124,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: _cream,
         foregroundColor: _brown,
       ),
-      body: _isLoggedIn == null
-          ? const Center(
+      body: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          final isLoggedIn = _controller.isLoggedIn;
+          if (isLoggedIn == null) {
+            return const Center(
               child: CircularProgressIndicator(color: _terracotta),
-            )
-          : _isLoggedIn!
+            );
+          }
+          return isLoggedIn
               ? _buildAuthenticatedProfile()
-              : _buildGuestProfile(),
+              : _buildGuestProfile();
+        },
+      ),
     );
   }
 

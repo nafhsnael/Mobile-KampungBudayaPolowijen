@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../event/domain/entities/cultural_event.dart';
+import '../../domain/entities/explore_category.dart';
+import '../controller/explore_controller.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
@@ -21,100 +22,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static const _gold = Color(0xFFC99B45);
   static const _cream = Color(0xFFFFF7EA);
   static const _sand = Color(0xFFF3E5CC);
-  static const _terracotta = Color(0xFFA44132);
 
-  static const _categories = [
-    _ExploreCategory(
-      title: 'Seni & Topeng',
-      detailTitle: 'Tentang Topeng Malangan',
-      subtitle: 'Warisan budaya yang penuh makna',
-      image: 'assets/images/topeng.jpg',
-      icon: Icons.theater_comedy,
-      description:
-          'Topeng Malangan adalah salah satu kesenian khas dari Kampung Budaya Polowijen yang memiliki nilai sejarah, simbolik, dan estetika tinggi. Setiap topeng memiliki karakter dan makna yang berbeda, mulai dari kesatria, raja, hingga tokoh pewayangan. Kesenian ini tidak hanya menjadi bagian dari pertunjukan, tetapi juga mencerminkan nilai-nilai kehidupan masyarakat Malang.',
-      facts: [
-        ('Jenis Topeng', 'Brahmana, ksatria, raksasa, putri, dll.'),
-        ('Bahan', 'Kayu, cat, tradisional, ornamen khas Malang.'),
-        ('Makna', 'Simbol karakter, status sosial, dan nilai kehidupan.'),
-      ],
-      gallery: [
-        'assets/images/topeng.jpg',
-        'assets/images/taritopeng.png',
-        'assets/images/gamelan.png',
-      ],
-      activity: CulturalEvent.tariTopengName,
-      activityEventName: CulturalEvent.tariTopengName,
-      activityImage: 'assets/images/taritopeng.png',
-    ),
-    _ExploreCategory(
-      title: 'Tari Tradisional',
-      detailTitle: 'Tentang Tari Tradisional',
-      subtitle: 'Gerak indah warisan budaya',
-      image: 'assets/images/taritopeng.png',
-      icon: Icons.accessibility_new,
-      description:
-          'Tari tradisional merupakan warisan budaya Indonesia yang diwariskan dari generasi ke generasi. Setiap gerakan, kostum, musik, dan properti memiliki makna tersendiri yang mencerminkan nilai, adat, serta identitas masyarakat daerah. Dari gerak yang lembut hingga dinamis, setiap tarian menyimpan cerita dan filosofi yang berharga.',
-      facts: [
-        ('Jenis Tari', 'Klasik, rakyat, dan tari kreasi.'),
-        ('Unsur', 'Gerak, musik, kostum, properti.'),
-        ('Makna', 'Cerita, adat, dan nilai budaya.'),
-      ],
-      gallery: [
-        'assets/images/taritopeng.png',
-        'assets/images/topeng.jpg',
-        'assets/images/gamelan.png',
-      ],
-      activity: CulturalEvent.tariTopengName,
-      activityEventName: CulturalEvent.tariTopengName,
-      activityImage: 'assets/images/taritopeng.png',
-    ),
-    _ExploreCategory(
-      title: 'Batik & Kerajinan',
-      detailTitle: 'Batik & Kerajinan Polowijen',
-      subtitle: 'Karya tangan dengan cerita lokal',
-      image: 'assets/images/mbatik.png',
-      icon: Icons.local_florist_outlined,
-      description:
-          'Batik dan kerajinan di Polowijen tumbuh dari keterampilan warga yang diwariskan dan dikembangkan bersama. Motif, bahan, serta proses pembuatannya menghadirkan cerita tentang lingkungan dan kehidupan masyarakat setempat.',
-      facts: [
-        ('Kegiatan', 'Batik tulis dan ecoprint.'),
-        ('Bahan', 'Kain, malam, dan pewarna.'),
-        ('Karya', 'Motif yang terinspirasi budaya lokal.'),
-      ],
-      gallery: [
-        'assets/images/mbatik.png',
-        'assets/images/festivalkampung.jpeg',
-        'assets/images/gamelan.png',
-      ],
-      activity: CulturalEvent.festivalBatikName,
-      activityEventName: CulturalEvent.festivalBatikName,
-      activityImage: 'assets/images/mbatik.png',
-    ),
-    _ExploreCategory(
-      title: 'Pengalaman Budaya',
-      detailTitle: 'Pengalaman Budaya Polowijen',
-      subtitle: 'Belajar langsung bersama warga',
-      image: 'assets/images/festivalkampung.jpeg',
-      icon: Icons.groups,
-      description:
-          'Kunjungan ke Kampung Budaya Polowijen mengajak pengunjung mengenal keseharian warga, tradisi, dan kesenian secara langsung. Berbincang dengan pelaku budaya membuat setiap pengalaman terasa lebih dekat dan bermakna.',
-      facts: [
-        ('Aktivitas', 'Jelajah kampung dan kesenian.'),
-        ('Pendamping', 'Pelaku budaya dan warga lokal.'),
-        ('Suasana', 'Belajar, berinteraksi, dan berkarya.'),
-      ],
-      gallery: [
-        'assets/images/festivalkampung.jpeg',
-        'assets/images/gamelan.png',
-        'assets/images/mbatik.png',
-      ],
-      activity: CulturalEvent.megenganNyadranName,
-      activityEventName: CulturalEvent.megenganNyadranName,
-      activityImage: 'assets/images/nyadran.png',
-    ),
-  ];
+  final _controller = ExploreController();
 
-  _ExploreCategory? _selectedCategory;
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Kunci ikon dari data -> ikon di layar.
+  IconData _iconFor(String key) {
+    switch (key) {
+      case 'theater':
+        return Icons.theater_comedy;
+      case 'dance':
+        return Icons.accessibility_new;
+      case 'craft':
+        return Icons.local_florist_outlined;
+      case 'community':
+        return Icons.groups;
+      default:
+        return Icons.explore_outlined;
+    }
+  }
 
   Future<void> _showSearch() async {
     final query = await showDialog<String>(
@@ -140,14 +71,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
 
     if (query == null || !mounted) return;
-    final normalizedQuery = query.toLowerCase().trim();
-    final match = _categories.where((category) {
-      return category.title.toLowerCase().contains(normalizedQuery) ||
-          category.detailTitle.toLowerCase().contains(normalizedQuery);
-    });
-    if (match.isNotEmpty) {
-      setState(() => _selectedCategory = match.first);
-    } else {
+    if (!_controller.searchCategory(query)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kategori budaya tidak ditemukan.')),
       );
@@ -156,25 +80,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final category = _selectedCategory;
-    return Scaffold(
-      backgroundColor: _cream,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(category),
-            Expanded(
-              child: category == null
-                  ? _buildCategoryList()
-                  : _buildCategoryDetail(category),
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final category = _controller.selectedCategory;
+        return Scaffold(
+          backgroundColor: _cream,
+          body: SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(category),
+                Expanded(
+                  child: category == null
+                      ? _buildCategoryList()
+                      : _buildCategoryDetail(category),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildHeader(_ExploreCategory? category) {
+  Widget _buildHeader(ExploreCategory? category) {
     return Container(
       height: 72,
       padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -189,9 +118,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             shape: const CircleBorder(),
             child: IconButton(
               tooltip: category == null ? 'Kembali ke Home' : 'Kembali',
-              onPressed: category == null
-                  ? widget.onBack
-                  : () => setState(() => _selectedCategory = null),
+              onPressed:
+                  category == null ? widget.onBack : _controller.clearSelection,
               icon: const Icon(Icons.arrow_back, color: _brown, size: 20),
             ),
           ),
@@ -239,6 +167,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Widget _buildCategoryList() {
+    final categories = _controller.categories;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
       children: [
@@ -294,30 +223,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: _categories.length,
+          itemCount: categories.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
             childAspectRatio: 1.08,
           ),
-          itemBuilder: (context, index) {
-            final category = _categories[index];
-            return _buildCategoryCard(category);
-          },
+          itemBuilder: (context, index) => _buildCategoryCard(categories[index]),
         ),
       ],
     );
   }
 
-  Widget _buildCategoryCard(_ExploreCategory category) {
+  Widget _buildCategoryCard(ExploreCategory category) {
     return Material(
       color: _sand,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('explore-category-${category.title}'),
-        onTap: () => setState(() => _selectedCategory = category),
+        onTap: () => _controller.select(category),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -328,7 +254,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
               child: Row(
                 children: [
-                  Icon(category.icon, color: _brown, size: 17),
+                  Icon(_iconFor(category.iconKey), color: _brown, size: 17),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
@@ -352,7 +278,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildCategoryDetail(_ExploreCategory category) {
+  Widget _buildCategoryDetail(ExploreCategory category) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
       children: [
@@ -386,7 +312,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(category.icon, color: _gold, size: 14),
+                        Icon(_iconFor(category.iconKey), color: _gold, size: 14),
                         const SizedBox(width: 5),
                         Text(
                           category.title,
@@ -460,7 +386,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildFacts(_ExploreCategory category) {
+  Widget _buildFacts(ExploreCategory category) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
       decoration: BoxDecoration(
@@ -485,7 +411,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     children: [
                       Icon(
                         index == 0
-                            ? category.icon
+                            ? _iconFor(category.iconKey)
                             : index == 1
                                 ? Icons.auto_awesome
                                 : Icons.place,
@@ -495,7 +421,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          category.facts[index].$1,
+                          category.facts[index].label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -509,7 +435,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    category.facts[index].$2,
+                    category.facts[index].value,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -527,7 +453,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildActivity(_ExploreCategory category) {
+  Widget _buildActivity(ExploreCategory category) {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -618,9 +544,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Text(
-                        '12 Okt 2026 · 15.00 WIB',
-                        style: TextStyle(color: Color(0xFF75665B), fontSize: 7),
+                      Text(
+                        category.activitySchedule,
+                        style: const TextStyle(
+                          color: Color(0xFF75665B),
+                          fontSize: 7,
+                        ),
                       ),
                     ],
                   ),
@@ -646,32 +575,4 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
     );
   }
-}
-
-class _ExploreCategory {
-  const _ExploreCategory({
-    required this.title,
-    required this.detailTitle,
-    required this.subtitle,
-    required this.image,
-    required this.icon,
-    required this.description,
-    required this.facts,
-    required this.gallery,
-    required this.activity,
-    required this.activityEventName,
-    required this.activityImage,
-  });
-
-  final String title;
-  final String detailTitle;
-  final String subtitle;
-  final String image;
-  final IconData icon;
-  final String description;
-  final List<(String, String)> facts;
-  final List<String> gallery;
-  final String activity;
-  final String activityEventName;
-  final String activityImage;
 }

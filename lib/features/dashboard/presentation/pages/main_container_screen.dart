@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/utils/session_storage.dart';
 import '../../../event/domain/entities/cultural_event.dart';
 import '../../../event/presentation/pages/event_screen.dart';
 import '../../../home/presentation/pages/article_screen.dart';
@@ -10,6 +9,7 @@ import '../../../package/presentation/pages/paket_kunjungan_screen.dart';
 import '../../../profile/presentation/pages/profile_screen.dart';
 import '../../../tour_guide/presentation/widgets/tour_guide_launcher.dart';
 import '../../../umkm/presentation/pages/umkm_screen.dart';
+import '../controller/main_container_controller.dart';
 
 class MainContainerScreen extends StatefulWidget {
   const MainContainerScreen({
@@ -26,11 +26,7 @@ class MainContainerScreen extends StatefulWidget {
 }
 
 class _MainContainerScreenState extends State<MainContainerScreen> {
-  late int _selectedIndex = widget.initialIndex;
-  bool _showArticle = false;
-  bool _showExplore = false;
-  String? _openEventName;
-  String? _userName;
+  late final MainContainerController _controller;
 
   static const _destinations = [
     _TabDestination(
@@ -54,50 +50,60 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
   @override
   void initState() {
     super.initState();
-    _userName = widget.userName;
-    if (_userName == null) {
-      _loadUserName();
-    }
+    _controller = MainContainerController(
+      initialIndex: widget.initialIndex,
+      initialUserName: widget.userName,
+    );
+    _controller.loadUserNameIfNeeded();
   }
 
-  Future<void> _loadUserName() async {
-    final userName = await SessionStorage.getUserName();
-    if (mounted) {
-      setState(() => _userName = userName);
-    }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     final screens = [
       HomeScreen(
-        userName: _userName,
-        onNavigateToTab: (index) => setState(() => _selectedIndex = index),
-        onOpenArticle: () => setState(() => _showArticle = true),
-        onOpenExplore: () => setState(() => _showExplore = true),
-        onOpenEvent: () => _openEvent(CulturalEvent.tariTopengName),
+        userName: _controller.userName,
+        onNavigateToTab: _controller.goToTab,
+        onOpenArticle: _controller.openArticle,
+        onOpenExplore: _controller.openExplore,
+        onOpenEvent: () => _controller.openEvent(CulturalEvent.tariTopengName),
       ),
       const UmkmScreen(),
       const PaketKunjunganScreen(),
       EventScreen(
-        onOpenProfile: () => setState(() => _selectedIndex = 4),
-        openEventName: _openEventName,
+        onOpenProfile: _controller.openProfile,
+        openEventName: _controller.openEventName,
       ),
       ProfileScreen(
-        userName: _userName,
-        onUserNameChanged: (name) => setState(() => _userName = name),
+        userName: _controller.userName,
+        onUserNameChanged: _controller.updateUserName,
       ),
     ];
 
     return Scaffold(
-      body: _showArticle
-          ? ArticleScreen(onBack: () => setState(() => _showArticle = false))
-          : _showExplore
+      body: _controller.showArticle
+          ? ArticleScreen(onBack: _controller.closeArticle)
+          : _controller.showExplore
               ? ExploreScreen(
-                  onBack: () => setState(() => _showExplore = false),
-                  onOpenEvent: _openEvent,
+                  onBack: _controller.closeExplore,
+                  onOpenEvent: _controller.openEvent,
                 )
-              : IndexedStack(index: _selectedIndex, children: screens),
+              : IndexedStack(
+                  index: _controller.selectedIndex,
+                  children: screens,
+                ),
       floatingActionButton: const TourGuideLauncher(
         heroTag: 'dashboard-tour-guide',
       ),
@@ -107,13 +113,8 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
         indicatorColor: const Color(0xFFFFF7EA),
         indicatorShape: const CircleBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() {
-          _selectedIndex = index;
-          _showArticle = false;
-          _showExplore = false;
-          _openEventName = null;
-        }),
+        selectedIndex: _controller.selectedIndex,
+        onDestinationSelected: _controller.selectTab,
         destinations: [
           for (final destination in _destinations)
             NavigationDestination(
@@ -127,15 +128,6 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
         ],
       ),
     );
-  }
-
-  void _openEvent(String eventName) {
-    setState(() {
-      _selectedIndex = 3;
-      _showArticle = false;
-      _showExplore = false;
-      _openEventName = eventName;
-    });
   }
 }
 

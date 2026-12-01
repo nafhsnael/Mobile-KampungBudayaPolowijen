@@ -11,6 +11,9 @@ class PackageController extends ChangeNotifier {
     activities = _repository.getActivities();
   }
 
+  // Ganti dengan nomor WhatsApp pengelola yang sudah terverifikasi.
+  static const whatsappNumber = '6281234567890';
+
   final PackageRepository _repository;
 
   late final List<VisitPackage> packages;
@@ -56,6 +59,9 @@ class PackageController extends ChangeNotifier {
     selectedActivity = null;
     notifyListeners();
   }
+
+  String orderMessage(VisitPackage package) =>
+      'Halo, saya tertarik memesan ${package.name}.';
 
   String formatPrice(int price) =>
       NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0)

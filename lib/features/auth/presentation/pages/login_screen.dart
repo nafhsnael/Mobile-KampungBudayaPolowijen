@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/config/routes.dart';
-import '../../../../core/utils/session_storage.dart';
+import '../controller/login_controller.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,60 +16,45 @@ class _LoginScreenState extends State<LoginScreen> {
   static const _gold = Color(0xFFC99B45);
   static const _mutedRed = Color(0xFFA43E32);
 
+  final _controller = LoginController();
   final _formKey = GlobalKey<FormState>();
   final _userNameController = TextEditingController();
   final _passwordController = TextEditingController();
-
-  bool _obscurePassword = true;
-  bool _rememberMe = false;
-  bool _isLoading = false;
 
   @override
   void dispose() {
     _userNameController.dispose();
     _passwordController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
-    if (_isLoading) {
-      return;
-    }
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (_controller.isLoading) return;
+    if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    setState(() => _isLoading = true);
 
-    final userName = _userNameController.text.trim();
-    try {
-      final saved = await SessionStorage.saveSession(userName);
-      if (!mounted) {
-        return;
-      }
-      if (!saved) {
-        _showMessage('Sesi gagal disimpan. Silakan coba lagi.');
-        return;
-      }
+    final email = _userNameController.text.trim();
+    final result = await _controller.login(
+      email: email,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Login berhasil. Selamat datang!')),
-      );
-      Navigator.pushReplacementNamed(
-        context,
-        AppRoutes.home,
-        arguments: userName,
-      );
-    } on PlatformException {
-      if (mounted) {
-        _showMessage('Penyimpanan sesi tidak dapat diakses.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    if (!result.success) {
+      _showMessage(result.message);
+      return;
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(result.message)),
+    );
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.home,
+      arguments: result.session?.name ?? email,
+    );
   }
 
   void _showMessage(String message) {
@@ -81,6 +65,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       backgroundColor: const Color(0xFF1C1B1A),
       body: SafeArea(
@@ -173,27 +164,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                           hint: 'Email',
                                           icon: Icons.mail_outline,
                                         ),
-                                        validator: (value) {
-                                          if (value == null ||
-                                              value.trim().isEmpty) {
-                                            return 'Email wajib diisi';
-                                          }
-                                          return null;
-                                        },
+                                        validator: _controller.validateEmail,
                                       ),
                                       const SizedBox(height: 10),
                                       TextFormField(
                                         controller: _passwordController,
-                                        obscureText: _obscurePassword,
+                                        obscureText: _controller.obscurePassword,
                                         textInputAction: TextInputAction.done,
                                         autofillHints: const [
                                           AutofillHints.password,
                                         ],
-                                        onFieldSubmitted: (_) {
-                                          if (!_isLoading) {
-                                            _login();
-                                          }
-                                        },
+                                        onFieldSubmitted: (_) => _login(),
                                         style: const TextStyle(
                                           color: Color(0xFF4B4039),
                                           fontSize: 12,
@@ -202,19 +183,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                           hint: 'Password',
                                           icon: Icons.lock_outline,
                                           suffix: IconButton(
-                                            tooltip: _obscurePassword
+                                            tooltip: _controller.obscurePassword
                                                 ? 'Tampilkan password'
                                                 : 'Sembunyikan password',
                                             visualDensity:
                                                 VisualDensity.compact,
-                                            onPressed: () {
-                                              setState(() {
-                                                _obscurePassword =
-                                                    !_obscurePassword;
-                                              });
-                                            },
+                                            onPressed:
+                                                _controller.toggleObscure,
                                             icon: Icon(
-                                              _obscurePassword
+                                              _controller.obscurePassword
                                                   ? Icons.visibility_outlined
                                                   : Icons
                                                       .visibility_off_outlined,
@@ -222,25 +199,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ),
                                           ),
                                         ),
-                                        validator: (value) {
-                                          if (value == null || value.isEmpty) {
-                                            return 'Password wajib diisi';
-                                          }
-                                          if (value.length < 6) {
-                                            return 'Password minimal 6 karakter';
-                                          }
-                                          return null;
-                                        },
+                                        validator: _controller.validatePassword,
                                       ),
                                     ],
                                   ),
                                 ),
                                 const SizedBox(height: 5),
                                 _LoginOptions(
-                                  rememberMe: _rememberMe,
-                                  onRememberChanged: (value) {
-                                    setState(() => _rememberMe = value);
-                                  },
+                                  rememberMe: _controller.rememberMe,
+                                  onRememberChanged: _controller.setRememberMe,
                                   onForgotPassword: () {
                                     _showMessage(
                                       'Fitur lupa password belum tersedia.',
@@ -253,7 +220,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     width: 174,
                                     height: 42,
                                     child: ElevatedButton(
-                                      onPressed: _isLoading ? null : _login,
+                                      onPressed:
+                                          _controller.isLoading ? null : _login,
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: _gold,
                                         foregroundColor: Colors.white,
@@ -267,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      child: _isLoading
+                                      child: _controller.isLoading
                                           ? const SizedBox(
                                               width: 18,
                                               height: 18,

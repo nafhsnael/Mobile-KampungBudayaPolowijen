@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/utils/url_helper.dart';
 import '../../domain/entities/umkm_product.dart';
+import '../controller/umkm_controller.dart';
 
 class UmkmScreen extends StatefulWidget {
   const UmkmScreen({super.key});
@@ -18,167 +18,32 @@ class _UmkmScreenState extends State<UmkmScreen> {
   static const _brown = Color(0xFF4A281F);
   static const _gold = Color(0xFFC79A48);
   static const _mutedRed = Color(0xFFA64032);
-  // Replace this sample contact with the artisans' verified WhatsApp number.
-  static const _artisanWhatsAppNumber = '6281234567890';
 
-  static const _products = <UmkmProduct>[
-    UmkmProduct(
-      name: 'Topeng Malang Panji Asmoro Bangun',
-      description: 'Topeng kayu buatan tangan dengan karakter Panji.',
-      price: 350000,
-      category: 'Kerajinan',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/images.png',
-    ),
-    UmkmProduct(
-      name: 'Topeng Malang Dewi Sekartaji',
-      description: 'Topeng kayu ukir dengan detail khas Dewi Sekartaji.',
-      price: 375000,
-      category: 'Kerajinan',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/topeng.jpg',
-    ),
-    UmkmProduct(
-      name: 'Topeng Bapang Malang',
-      description: 'Topeng karakter Bapang hasil kerajinan perajin lokal.',
-      price: 325000,
-      category: 'Kerajinan',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/taritopeng.png',
-    ),
-    UmkmProduct(
-      name: 'Kain Batik Tulis Motif Topeng Polowijen',
-      description: 'Kain batik tulis bermotif seni topeng Polowijen.',
-      price: 450000,
-      category: 'Batik',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/mbatik.png',
-    ),
-    UmkmProduct(
-      name: 'Kaos Souvenir Kampung Topeng Polowijen',
-      description: 'Kaos nyaman dengan ilustrasi Kampung Topeng.',
-      price: 95000,
-      category: 'Souvenir',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/festivalkampung.jpeg',
-    ),
-    UmkmProduct(
-      name: 'Gantungan Kunci Miniatur Topeng Malang',
-      description: 'Gantungan kunci mini untuk buah tangan khas Malang.',
-      price: 25000,
-      category: 'Souvenir',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/images.png',
-    ),
-    UmkmProduct(
-      name: 'Miniatur Patung Penari Topeng',
-      description: 'Miniatur penari topeng sebagai hiasan rumah.',
-      price: 185000,
-      category: 'Kerajinan',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/taritopeng.png',
-    ),
-    UmkmProduct(
-      name: 'Selendang Batik Khas Polowijen',
-      description: 'Selendang batik lembut dengan motif tradisional.',
-      price: 175000,
-      category: 'Batik',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/mbatik.png',
-    ),
-    UmkmProduct(
-      name: 'Tas Anyam',
-      description: 'Tas anyaman tangan untuk menemani aktivitas harian.',
-      price: 145000,
-      category: 'Kerajinan',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/masak.webp',
-    ),
-    UmkmProduct(
-      name: 'Kipas Lukis Motif Topeng',
-      description: 'Kipas dekoratif yang dilukis dengan motif topeng.',
-      price: 65000,
-      category: 'Souvenir',
-      whatsappNumber: _artisanWhatsAppNumber,
-      imageUrl: 'assets/images/images.png',
-    ),
-  ];
-
-  static const _wishlistKey = 'umkmWishlist';
   static const _categories = <_ProductCategory>[
     _ProductCategory(name: 'Kerajinan', icon: Icons.backpack_outlined),
     _ProductCategory(name: 'Batik', icon: Icons.checkroom_outlined),
     _ProductCategory(name: 'Souvenir', icon: Icons.card_giftcard_outlined),
   ];
 
+  final _controller = UmkmController();
   final _searchController = TextEditingController();
-  final Set<String> _favorites = {};
-  String _query = '';
-  String? _selectedCategory;
-  bool _showAllProducts = false;
-  bool _showWishlist = false;
 
   @override
   void initState() {
     super.initState();
-    _loadFavorites();
-  }
-
-  List<UmkmProduct> get _filteredProducts {
-    return _products.where((product) {
-      final matchesCategory =
-          _selectedCategory == null || product.category == _selectedCategory;
-      final normalizedQuery = _query.trim().toLowerCase();
-      final matchesSearch = normalizedQuery.isEmpty ||
-          product.name.toLowerCase().contains(normalizedQuery) ||
-          product.description.toLowerCase().contains(normalizedQuery) ||
-          product.category.toLowerCase().contains(normalizedQuery);
-      return matchesCategory && matchesSearch;
-    }).toList();
+    _controller.loadFavorites();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _loadFavorites() async {
-    final preferences = await SharedPreferences.getInstance();
-    final savedNames = preferences.getStringList(_wishlistKey) ?? const [];
-    if (!mounted) return;
-    setState(() {
-      _favorites.addAll(
-        savedNames.where(
-          (name) => _products.any((product) => product.name == name),
-        ),
-      );
-    });
-  }
-
   Future<void> _toggleFavorite(UmkmProduct product) async {
-    final wasFavorite = _favorites.contains(product.name);
-    setState(() {
-      if (wasFavorite) {
-        _favorites.remove(product.name);
-      } else {
-        _favorites.add(product.name);
-      }
-    });
-
-    final preferences = await SharedPreferences.getInstance();
-    final saved = await preferences.setStringList(
-      _wishlistKey,
-      _favorites.toList(),
-    );
+    final saved = await _controller.toggleFavorite(product);
     if (!saved && mounted) {
-      setState(() {
-        if (wasFavorite) {
-          _favorites.add(product.name);
-        } else {
-          _favorites.remove(product.name);
-        }
-      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Wishlist gagal disimpan.')),
       );
@@ -189,7 +54,7 @@ class _UmkmScreenState extends State<UmkmScreen> {
     try {
       final launched = await UrlHelper.openWhatsApp(
         product.whatsappNumber,
-        message: 'Halo, saya tertarik ingin membeli produk ${product.name}.',
+        message: _controller.buyMessage(product),
       );
       if (!launched && mounted) {
         UrlHelper.showLaunchError(
@@ -284,284 +149,255 @@ class _UmkmScreenState extends State<UmkmScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = _filteredProducts;
-    final favoriteProducts = _products
-        .where((product) => _favorites.contains(product.name))
-        .toList();
-
     return Scaffold(
       backgroundColor: _cream,
       body: SafeArea(
         bottom: false,
-        child: _showWishlist
-            ? _WishlistScreen(
-                products: favoriteProducts,
-                onBack: () => setState(() => _showWishlist = false),
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            if (_controller.showWishlist) {
+              return _WishlistScreen(
+                products: _controller.favoriteProducts,
+                onBack: _controller.closeWishlist,
                 onFavoriteTap: _toggleFavorite,
                 onProductTap: _showProduct,
-              )
-            : CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      _showAllProducts
-                          ? 8
-                          : MediaQuery.sizeOf(context).height * 0.2,
-                      20,
-                      12,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_showAllProducts)
-                            IconButton(
-                              tooltip: 'Kembali ke produk unggulan',
-                              alignment: Alignment.centerLeft,
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _showAllProducts = false;
-                                  _selectedCategory = null;
-                                  _query = '';
-                                });
-                              },
-                              icon: const Icon(
-                                Icons.arrow_back_ios_new,
-                                size: 16,
-                                color: _brown,
-                              ),
-                            ),
-                          Row(
-                            children: [
-                              const Expanded(
-                                child: Text(
-                                  'Dukung UMKM Lokal',
-                                  style: TextStyle(
-                                    color: _brown,
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Buka wishlist',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () =>
-                                    setState(() => _showWishlist = true),
-                                icon: Badge(
-                                  isLabelVisible: _favorites.isNotEmpty,
-                                  label: Text('${_favorites.length}'),
-                                  child: const Icon(
-                                    Icons.favorite_border,
-                                    color: _brown,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Di Kampung Budaya Polowijen',
-                            style: TextStyle(
-                              color: _brown,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Jelajahi produk unggulan dari pelaku UMKM budaya Kampung Budaya Polowijen. Setiap pembelianmu, ikut melestarikan budaya dan memberdayakan masyarakat.',
-                            style: TextStyle(
-                              color: Color(0xFF625950),
-                              fontSize: 11,
-                              height: 1.45,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: _searchController,
-                            onChanged: (value) {
-                              setState(() {
-                                _query = value;
-                                if (value.isNotEmpty) {
-                                  _showAllProducts = true;
-                                }
-                              });
-                            },
-                            style: const TextStyle(fontSize: 12, color: _brown),
-                            decoration: InputDecoration(
-                              hintText: 'Cari produk, UMKM, atau kategori...',
-                              hintStyle: const TextStyle(
-                                color: Color(0xFFAAA198),
-                                fontSize: 10,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.search,
-                                size: 17,
-                                color: Color(0xFFAAA198),
-                              ),
-                              suffixIcon: _query.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {
-                                          _query = '';
-                                          _selectedCategory = null;
-                                        });
-                                      },
-                                      icon: const Icon(Icons.close, size: 17),
-                                    ),
-                              filled: true,
-                              fillColor: Colors.white,
-                              isDense: true,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 11),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                          ),
-                          if (!_showAllProducts) ...[
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                for (var index = 0;
-                                    index < _categories.length;
-                                    index++) ...[
-                                  Expanded(
-                                    child: _CategoryButton(
-                                      category: _categories[index],
-                                      selected: _selectedCategory ==
-                                          _categories[index].name,
-                                      onTap: () {
-                                        setState(() {
-                                          _selectedCategory =
-                                              _selectedCategory ==
-                                                      _categories[index].name
-                                                  ? null
-                                                  : _categories[index].name;
-                                          if (_selectedCategory != null) {
-                                            _showAllProducts = true;
-                                          }
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                  if (index != _categories.length - 1)
-                                    const SizedBox(width: 10),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _showAllProducts
-                                        ? 'Semua produk'
-                                        : 'Produk unggulan',
-                                    style: const TextStyle(
-                                      color: _brown,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                if (!_showAllProducts)
-                                  IconButton(
-                                    tooltip: 'Lihat semua produk',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () {
-                                      setState(() => _showAllProducts = true);
-                                    },
-                                    icon: const Icon(
-                                      Icons.chevron_right,
-                                      size: 20,
-                                      color: Color(0xFF786B60),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ],
+              );
+            }
+            return _buildCatalog();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCatalog() {
+    final showAll = _controller.showAllProducts;
+    final products = _controller.filteredProducts;
+    final featured = _controller.featuredProducts;
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            showAll ? 8 : MediaQuery.sizeOf(context).height * 0.2,
+            20,
+            12,
+          ),
+          sliver: SliverToBoxAdapter(child: _buildHeader()),
+        ),
+        if (!showAll)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final product = featured[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: SizedBox(
+                      height: 118,
+                      child: _FeaturedProductCard(
+                        product: product,
+                        isFavorite: _controller.isFavorite(product),
+                        onFavoriteTap: () => _toggleFavorite(product),
+                        onTap: () => _showProduct(product),
+                        onBuyTap: () => _buyViaWhatsApp(product),
                       ),
+                    ),
+                  );
+                },
+                childCount: featured.length,
+              ),
+            ),
+          ),
+        if (showAll)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            sliver: products.isEmpty
+                ? const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: Text('Produk tidak ditemukan.')),
+                    ),
+                  )
+                : SliverToBoxAdapter(
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: 302,
+                      ),
+                      itemCount: products.length,
+                      itemBuilder: (context, index) {
+                        final product = products[index];
+                        return _CatalogProductCard(
+                          product: product,
+                          isFavorite: _controller.isFavorite(product),
+                          onFavoriteTap: () => _toggleFavorite(product),
+                          onTap: () => _showProduct(product),
+                          onBuyTap: () => _buyViaWhatsApp(product),
+                        );
+                      },
                     ),
                   ),
-                  if (!_showAllProducts)
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final product = _products[index];
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 9),
-                              child: SizedBox(
-                                height: 118,
-                                child: _FeaturedProductCard(
-                                  product: product,
-                                  isFavorite: _favorites.contains(product.name),
-                                  onFavoriteTap: () => _toggleFavorite(product),
-                                  onTap: () => _showProduct(product),
-                                  onBuyTap: () => _buyViaWhatsApp(product),
-                                ),
-                              ),
-                            );
-                          },
-                          childCount: _products.take(2).length,
-                        ),
-                      ),
-                    ),
-                  if (_showAllProducts)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                      sliver: products.isEmpty
-                          ? const SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(vertical: 28),
-                                child: Center(
-                                  child: Text('Produk tidak ditemukan.'),
-                                ),
-                              ),
-                            )
-                          : SliverToBoxAdapter(
-                              child: GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  mainAxisExtent: 302,
-                                ),
-                                itemCount: products.length,
-                                itemBuilder: (context, index) {
-                                  final product = products[index];
-                                  return _CatalogProductCard(
-                                    product: product,
-                                    isFavorite:
-                                        _favorites.contains(product.name),
-                                    onFavoriteTap: () =>
-                                        _toggleFavorite(product),
-                                    onTap: () => _showProduct(product),
-                                    onBuyTap: () => _buyViaWhatsApp(product),
-                                  );
-                                },
-                              ),
-                            ),
-                    ),
-                ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    final showAll = _controller.showAllProducts;
+    final favoriteCount = _controller.favorites.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showAll)
+          IconButton(
+            tooltip: 'Kembali ke produk unggulan',
+            alignment: Alignment.centerLeft,
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              _searchController.clear();
+              _controller.backToFeatured();
+            },
+            icon: const Icon(
+              Icons.arrow_back_ios_new,
+              size: 16,
+              color: _brown,
+            ),
+          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Dukung UMKM Lokal',
+                style: TextStyle(
+                  color: _brown,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
               ),
-      ),
+            ),
+            IconButton(
+              tooltip: 'Buka wishlist',
+              visualDensity: VisualDensity.compact,
+              onPressed: _controller.openWishlist,
+              icon: Badge(
+                isLabelVisible: favoriteCount > 0,
+                label: Text('$favoriteCount'),
+                child: const Icon(Icons.favorite_border, color: _brown),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'Di Kampung Budaya Polowijen',
+          style: TextStyle(
+            color: _brown,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Jelajahi produk unggulan dari pelaku UMKM budaya Kampung Budaya Polowijen. Setiap pembelianmu, ikut melestarikan budaya dan memberdayakan masyarakat.',
+          style: TextStyle(
+            color: Color(0xFF625950),
+            fontSize: 11,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _searchController,
+          onChanged: _controller.setQuery,
+          style: const TextStyle(fontSize: 12, color: _brown),
+          decoration: InputDecoration(
+            hintText: 'Cari produk, UMKM, atau kategori...',
+            hintStyle: const TextStyle(
+              color: Color(0xFFAAA198),
+              fontSize: 10,
+            ),
+            prefixIcon: const Icon(
+              Icons.search,
+              size: 17,
+              color: Color(0xFFAAA198),
+            ),
+            suffixIcon: _controller.query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Hapus pencarian',
+                    onPressed: () {
+                      _searchController.clear();
+                      _controller.clearQuery();
+                    },
+                    icon: const Icon(Icons.close, size: 17),
+                  ),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        if (!showAll) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var index = 0; index < _categories.length; index++) ...[
+                Expanded(
+                  child: _CategoryButton(
+                    category: _categories[index],
+                    selected:
+                        _controller.selectedCategory == _categories[index].name,
+                    onTap: () =>
+                        _controller.toggleCategory(_categories[index].name),
+                  ),
+                ),
+                if (index != _categories.length - 1) const SizedBox(width: 10),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Produk unggulan',
+                  style: TextStyle(
+                    color: _brown,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Lihat semua produk',
+                visualDensity: VisualDensity.compact,
+                onPressed: _controller.showAll,
+                icon: const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: Color(0xFF786B60),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
@@ -974,15 +810,9 @@ class _WishlistScreenState extends State<_WishlistScreen> {
   final _searchController = TextEditingController();
   String _query = '';
 
-  List<UmkmProduct> get _filteredProducts {
-    final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.products;
-    return widget.products.where((product) {
-      return product.name.toLowerCase().contains(query) ||
-          product.category.toLowerCase().contains(query) ||
-          product.description.toLowerCase().contains(query);
-    }).toList();
-  }
+  List<UmkmProduct> get _filteredProducts => widget.products
+      .where((product) => UmkmController.matchesQuery(product, _query))
+      .toList();
 
   @override
   void dispose() {

@@ -1,16 +1,27 @@
 import 'package:flutter/material.dart';
 
-class ArticleScreen extends StatelessWidget {
+import '../../domain/entities/article_content.dart';
+import '../controller/article_controller.dart';
+
+class ArticleScreen extends StatefulWidget {
   const ArticleScreen({required this.onBack, super.key});
 
   final VoidCallback onBack;
 
+  @override
+  State<ArticleScreen> createState() => _ArticleScreenState();
+}
+
+class _ArticleScreenState extends State<ArticleScreen> {
   static const _brown = Color(0xFF4B291F);
   static const _gold = Color(0xFFC99B45);
   static const _cream = Color(0xFFFFF7EA);
 
+  final _controller = ArticleController();
+
   @override
   Widget build(BuildContext context) {
+    final article = _controller.article;
     return SafeArea(
       child: Column(
         children: [
@@ -37,7 +48,7 @@ class ArticleScreen extends StatelessWidget {
                     shape: const CircleBorder(),
                     child: IconButton(
                       tooltip: 'Kembali ke Home',
-                      onPressed: onBack,
+                      onPressed: widget.onBack,
                       icon: const Icon(Icons.home_outlined, color: _brown),
                     ),
                   ),
@@ -86,9 +97,9 @@ class ArticleScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
               children: [
-                _buildIntroduction(),
-                _buildHistory(),
-                _buildActivities(),
+                _buildIntroduction(article),
+                _buildHistory(article),
+                _buildActivities(article),
               ],
             ),
           ),
@@ -97,7 +108,7 @@ class ArticleScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildIntroduction() {
+  Widget _buildIntroduction(ArticleContent article) {
     return Container(
       decoration: const BoxDecoration(
         color: _cream,
@@ -113,28 +124,28 @@ class ArticleScreen extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 Image.asset(
-                  'assets/images/festivalkampung.jpeg',
+                  article.heroImage,
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
                 ),
                 ColoredBox(color: Colors.white.withValues(alpha: 0.34)),
-                const Column(
+                Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'Kampung Budaya Polowijen',
+                      article.title,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: _brown,
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Ruang Hidup Budaya Malang',
-                      style: TextStyle(
+                      article.subtitle,
+                      style: const TextStyle(
                         color: _brown,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -145,16 +156,11 @@ class ArticleScreen extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Text(
-              'Kampung Budaya Polowijen berdiri pada 2017 dan menjadi pusat '
-              'pelestarian budaya serta kesenian di kawasannya. Gagasan '
-              'pendiriannya datang dari Isa Wahyudi, atau Ki Demang, yang '
-              'ingin menjaga sejarah budaya lokal Polowijen lewat sebuah '
-              'desa wisata. Kampung ini diresmikan Wali Kota Malang pada '
-              '2 April 2017. Pengelolaannya dilakukan secara swadaya.',
-              style: TextStyle(
+              article.introduction,
+              style: const TextStyle(
                 color: _brown,
                 fontSize: 12,
                 height: 1.35,
@@ -166,68 +172,56 @@ class ArticleScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHistory() {
+  Widget _buildHistory(ArticleContent article) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
       decoration: const BoxDecoration(
         color: _gold,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Jejak sejarah di tengah permukiman',
-            style: TextStyle(
+            article.historyTitle,
+            style: const TextStyle(
               color: _brown,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
-            'Kampung ini terletak di RW 02 Kelurahan Polowijen, Kecamatan '
-            'Blimbing, dan mengusung tema budaya serta tradisi asli Kota '
-            'Malang. Di kawasan ini ada Sumur Windu, yang dipercaya sebagai '
-            'tempat pemandian Ken Dedes, serta makam Mbah Reni, empu Topeng '
-            'Malangan. Peran Mbah Reni dalam seni topeng inilah yang membuat '
-            'Polowijen dikenal dengan tradisi wayang topeng.',
-            style: TextStyle(color: _brown, fontSize: 12, height: 1.35),
+            article.history,
+            style: const TextStyle(color: _brown, fontSize: 12, height: 1.35),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildActivities() {
+  Widget _buildActivities(ArticleContent article) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
       decoration: const BoxDecoration(
         color: _brown,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Yang bisa dilakukan pengunjung',
-            style: TextStyle(
+            article.activitiesTitle,
+            style: const TextStyle(
               color: _gold,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
-            'Kampung ini memiliki beragam kesenian, dari tari, musik, '
-            'karawitan, dan dalang, sampai kerajinan topeng dan batik. '
-            'Pengunjung tidak hanya menonton. Kamu bisa belajar membuat '
-            'topeng Malangan dengan dipandu seniman lokal, lalu lanjut '
-            'berlatih tari topeng. Ada pula batik yang dikembangkan di sini, '
-            'dari batik tulis sampai ecoprint. Kegiatan lainnya mencakup '
-            'pertunjukan wayang topeng, latihan tari mocopat, dan kerajinan '
-            'tangan seperti anyaman bambu.',
-            style: TextStyle(
+            article.activities,
+            style: const TextStyle(
               color: Color(0xFFFFF1DE),
               fontSize: 12,
               height: 1.35,
