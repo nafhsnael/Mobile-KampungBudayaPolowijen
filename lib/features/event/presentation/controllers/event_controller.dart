@@ -6,16 +6,44 @@ import '../../domain/entities/cultural_event.dart';
 class EventController extends ChangeNotifier {
   EventController({EventRepository? repository})
       : _repository = repository ?? EventRepository() {
-    events = _repository.getEvents();
+    refresh();
   }
 
   final EventRepository _repository;
 
-  late final List<CulturalEvent> events;
+  List<CulturalEvent> events = [];
   CulturalEvent? selectedEvent;
+  String? _selectedName;
+  bool isLoading = true;
+  String? errorMessage;
 
-  CulturalEvent get featuredEvent => events.first;
+  CulturalEvent? get featuredEvent => events.isEmpty ? null : events.first;
   List<CulturalEvent> get otherEvents => events.skip(1).toList();
+
+  Future<void> refresh() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      events = await _repository.getEvents();
+      if (selectedEvent != null) {
+        final current = selectedEvent!;
+        selectedEvent = events.cast<CulturalEvent?>().firstWhere(
+              (event) => current.id != null
+                  ? event?.id == current.id
+                  : event?.name == current.name,
+              orElse: () => null,
+            );
+      } else if (_selectedName != null) {
+        selectByName(_selectedName);
+      }
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Bad state: ', '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
 
   void open(CulturalEvent event) {
     selectedEvent = event;
@@ -24,6 +52,7 @@ class EventController extends ChangeNotifier {
 
   void close() {
     selectedEvent = null;
+    _selectedName = null;
     notifyListeners();
   }
 
@@ -31,6 +60,7 @@ class EventController extends ChangeNotifier {
   /// notifyListeners (widget sudah rebuild sendiri).
   void selectByName(String? name) {
     if (name == null) return;
+    _selectedName = name;
     for (final event in events) {
       if (event.name == name) {
         selectedEvent = event;

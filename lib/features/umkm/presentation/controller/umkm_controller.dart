@@ -6,19 +6,40 @@ import '../../domain/entities/umkm_product.dart';
 class UmkmController extends ChangeNotifier {
   UmkmController({UmkmRepository? repository})
       : _repository = repository ?? UmkmRepository() {
-    products = _repository.getProducts();
+    refresh();
   }
 
   final UmkmRepository _repository;
   bool _disposed = false;
 
-  late final List<UmkmProduct> products;
+  List<UmkmProduct> products = [];
   final Set<String> favorites = {};
+  bool isLoading = true;
+  String? errorMessage;
 
   String query = '';
   String? selectedCategory;
   bool showAllProducts = false;
   bool showWishlist = false;
+
+  Future<void> refresh() async {
+    isLoading = true;
+    errorMessage = null;
+    _notify();
+    try {
+      products = await _repository.getProducts();
+      final savedNames = await _repository.loadFavoriteNames();
+      favorites
+        ..clear()
+        ..addAll(
+            savedNames.where((name) => products.any((p) => p.name == name)));
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Bad state: ', '');
+    } finally {
+      isLoading = false;
+      _notify();
+    }
+  }
 
   // ---- data turunan ----
 
@@ -94,11 +115,13 @@ class UmkmController extends ChangeNotifier {
   // ---- wishlist ----
 
   Future<void> loadFavorites() async {
-    final savedNames = await _repository.loadFavoriteNames();
-    favorites.addAll(
-      savedNames.where((name) => products.any((p) => p.name == name)),
-    );
-    _notify();
+    if (products.isNotEmpty) {
+      final savedNames = await _repository.loadFavoriteNames();
+      favorites.addAll(
+        savedNames.where((name) => products.any((p) => p.name == name)),
+      );
+      _notify();
+    }
   }
 
   /// Return false kalau gagal disimpan (perubahan otomatis dibatalkan).

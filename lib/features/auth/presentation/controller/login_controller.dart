@@ -68,6 +68,8 @@ class LoginController extends ChangeNotifier {
       );
     } on PlatformException {
       return const LoginResult('Penyimpanan sesi tidak dapat diakses.');
+    } on StateError catch (error) {
+      return LoginResult(error.message.toString());
     } finally {
       isLoading = false;
       _notify();

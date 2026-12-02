@@ -3,13 +3,11 @@
 class AuthSession {
   const AuthSession({
     required this.name,
-    this.email,
-    this.token,
+    required this.email,
+    required this.token,
   });
 
   final String name;
-  final String? email;
-
-  /// Token dari backend (belum dipakai).
-  final String? token;
+  final String email;
+  final String token;
 }

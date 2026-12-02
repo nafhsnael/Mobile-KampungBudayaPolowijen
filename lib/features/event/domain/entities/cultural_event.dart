@@ -1,21 +1,19 @@
 class CulturalEvent {
-  static const tariTopengName = 'Tari Topeng';
-  static const festivalBatikName = 'Festival Batik Polowijen';
-  static const megenganNyadranName = 'Megengan & Nyadran';
-
   const CulturalEvent({
+    this.id,
     required this.name,
     required this.subtitle,
     required this.shortDescription,
     required this.description,
     required this.imagePath,
-    required this.location,
+    this.location,
     required this.date,
-    this.time = '15.00 WIB',
-    this.quota = 120,
-    this.price = 50000,
+    this.time,
+    this.quota,
+    this.price,
   });
 
+  final String? id;
   final String name;
   final String subtitle;
   final String shortDescription;
@@ -23,23 +21,34 @@ class CulturalEvent {
 
   /// Path asset sekarang. Nanti diganti URL dari backend (Cloudinary).
   final String imagePath;
-  final String location;
+  final String? location;
   final DateTime date;
-  final String time;
-  final int quota;
-  final int price;
+  final String? time;
+  final int? quota;
+  final int? price;
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
 
-  /// Contoh: "25 Okt 2026"
+  /// Localized date for the event.
   String get formattedDate =>
       '${date.day} ${_months[date.month - 1]} ${date.year}';
 
-  /// Contoh: "Rp. 50.000 / Orang"
+  /// Price label for the event.
   String get formattedPrice {
+    if (price == null) return 'Harga belum tersedia';
     final digits = price.toString();
     final buffer = StringBuffer();
     for (var i = 0; i < digits.length; i++) {

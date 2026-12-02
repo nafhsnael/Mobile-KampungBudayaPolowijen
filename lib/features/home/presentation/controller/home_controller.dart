@@ -3,12 +3,16 @@ import 'package:flutter/foundation.dart';
 import '../../data/home_repository.dart';
 import '../../domain/entities/home_banner.dart';
 import '../../domain/entities/visitor_review.dart';
+import '../../../event/data/event_repository.dart';
+import '../../../event/domain/entities/cultural_event.dart';
 
 class HomeController extends ChangeNotifier {
-  HomeController({HomeRepository? repository})
-      : _repository = repository ?? HomeRepository() {
+  HomeController({HomeRepository? repository, EventRepository? eventRepository})
+      : _repository = repository ?? HomeRepository(),
+        _eventRepository = eventRepository ?? EventRepository() {
     banners = _repository.getBanners();
     reviews = _repository.getReviews();
+    loadNearestEvent();
   }
 
   // Indeks tab di bottom navigation (sama dengan di dashboard).
@@ -17,11 +21,37 @@ class HomeController extends ChangeNotifier {
   static const eventTab = 3;
 
   final HomeRepository _repository;
+  final EventRepository _eventRepository;
   bool _disposed = false;
 
   late final List<HomeBanner> banners;
   late List<VisitorReview> reviews;
+  CulturalEvent? nearestEvent;
+  bool isEventLoading = true;
+  String? eventError;
   int bannerIndex = 0;
+
+  Future<void> loadNearestEvent() async {
+    isEventLoading = true;
+    eventError = null;
+    _notify();
+    try {
+      final events = await _eventRepository.getEvents();
+      final today = DateTime.now();
+      final upcoming = events
+          .where((event) => !event.date.isBefore(DateTime(today.year, today.month, today.day)))
+          .toList()
+        ..sort((first, second) => first.date.compareTo(second.date));
+      nearestEvent = upcoming.isEmpty ? null : upcoming.first;
+    } on StateError catch (error) {
+      eventError = error.message.toString();
+    } on Exception catch (error) {
+      eventError = error.toString();
+    } finally {
+      isEventLoading = false;
+      _notify();
+    }
+  }
 
   // ---- banner ----
 
@@ -38,33 +68,6 @@ class HomeController extends ChangeNotifier {
     if (reviews.isEmpty) return 0;
     final total = reviews.fold<double>(0, (sum, r) => sum + r.rating);
     return total / reviews.length;
-  }
-
-  /// Return pesan error, atau null kalau ulasan valid.
-  String? validateReview({required int rating, required String comment}) {
-    if (rating == 0) return 'Pilih rating bintang terlebih dahulu.';
-    if (comment.trim().isEmpty) return 'Ulasan tidak boleh kosong.';
-    return null;
-  }
-
-  VisitorReview createReview({
-    required String name,
-    required String comment,
-    required int rating,
-  }) {
-    final trimmedName = name.trim();
-    return VisitorReview(
-      name: trimmedName.isEmpty ? 'Pengunjung' : trimmedName,
-      comment: comment.trim(),
-      rating: rating,
-      submittedAt: DateTime.now(),
-    );
-  }
-
-  Future<void> addReview(VisitorReview review) async {
-    await _repository.addReview(review);
-    reviews = _repository.getReviews();
-    _notify();
   }
 
   // ---- pencarian ----

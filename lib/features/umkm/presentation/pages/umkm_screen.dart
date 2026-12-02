@@ -3,11 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/utils/url_helper.dart';
+import '../../data/umkm_repository.dart';
 import '../../domain/entities/umkm_product.dart';
 import '../controller/umkm_controller.dart';
 
 class UmkmScreen extends StatefulWidget {
-  const UmkmScreen({super.key});
+  const UmkmScreen({
+    this.repository,
+    this.refreshToken = 0,
+    super.key,
+  });
+
+  final UmkmRepository? repository;
+  final int refreshToken;
 
   @override
   State<UmkmScreen> createState() => _UmkmScreenState();
@@ -19,19 +27,21 @@ class _UmkmScreenState extends State<UmkmScreen> {
   static const _gold = Color(0xFFC79A48);
   static const _mutedRed = Color(0xFFA64032);
 
-  static const _categories = <_ProductCategory>[
-    _ProductCategory(name: 'Kerajinan', icon: Icons.backpack_outlined),
-    _ProductCategory(name: 'Batik', icon: Icons.checkroom_outlined),
-    _ProductCategory(name: 'Souvenir', icon: Icons.card_giftcard_outlined),
-  ];
-
-  final _controller = UmkmController();
+  late final UmkmController _controller;
   final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controller.loadFavorites();
+    _controller = UmkmController(repository: widget.repository);
+  }
+
+  @override
+  void didUpdateWidget(covariant UmkmScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _controller.refresh();
+    }
   }
 
   @override
@@ -164,6 +174,31 @@ class _UmkmScreenState extends State<UmkmScreen> {
                 onProductTap: _showProduct,
               );
             }
+            if (_controller.products.isEmpty && _controller.isLoading) {
+              return const Center(child: Text('Memuat produk UMKM...'));
+            }
+            if (_controller.products.isEmpty &&
+                _controller.errorMessage != null) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _controller.errorMessage!,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _controller.refresh,
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
             return _buildCatalog();
           },
         ),
@@ -176,78 +211,92 @@ class _UmkmScreenState extends State<UmkmScreen> {
     final products = _controller.filteredProducts;
     final featured = _controller.featuredProducts;
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            showAll ? 8 : MediaQuery.sizeOf(context).height * 0.2,
-            20,
-            12,
-          ),
-          sliver: SliverToBoxAdapter(child: _buildHeader()),
-        ),
-        if (!showAll)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final product = featured[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: SizedBox(
-                      height: 118,
-                      child: _FeaturedProductCard(
-                        product: product,
-                        isFavorite: _controller.isFavorite(product),
-                        onFavoriteTap: () => _toggleFavorite(product),
-                        onTap: () => _showProduct(product),
-                        onBuyTap: () => _buyViaWhatsApp(product),
-                      ),
-                    ),
-                  );
-                },
-                childCount: featured.length,
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (_controller.errorMessage != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Text(
+                  'Data mungkin belum terbaru: ${_controller.errorMessage}',
+                  style: const TextStyle(color: Colors.red),
+                ),
               ),
             ),
-          ),
-        if (showAll)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            sliver: products.isEmpty
-                ? const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 28),
-                      child: Center(child: Text('Produk tidak ditemukan.')),
-                    ),
-                  )
-                : SliverToBoxAdapter(
-                    child: GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        mainAxisExtent: 302,
-                      ),
-                      itemCount: products.length,
-                      itemBuilder: (context, index) {
-                        final product = products[index];
-                        return _CatalogProductCard(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              showAll ? 8 : MediaQuery.sizeOf(context).height * 0.2,
+              20,
+              12,
+            ),
+            sliver: SliverToBoxAdapter(child: _buildHeader()),
+          ),
+          if (!showAll)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final product = featured[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: SizedBox(
+                        height: 118,
+                        child: _FeaturedProductCard(
                           product: product,
                           isFavorite: _controller.isFavorite(product),
                           onFavoriteTap: () => _toggleFavorite(product),
                           onTap: () => _showProduct(product),
                           onBuyTap: () => _buyViaWhatsApp(product),
-                        );
-                      },
+                        ),
+                      ),
+                    );
+                  },
+                  childCount: featured.length,
+                ),
+              ),
+            ),
+          if (showAll)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              sliver: products.isEmpty
+                  ? const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Center(child: Text('Produk tidak ditemukan.')),
+                      ),
+                    )
+                  : SliverToBoxAdapter(
+                      child: GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 302,
+                        ),
+                        itemCount: products.length,
+                        itemBuilder: (context, index) {
+                          final product = products[index];
+                          return _CatalogProductCard(
+                            product: product,
+                            isFavorite: _controller.isFavorite(product),
+                            onFavoriteTap: () => _toggleFavorite(product),
+                            onTap: () => _showProduct(product),
+                            onBuyTap: () => _buyViaWhatsApp(product),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-          ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -399,6 +448,20 @@ class _UmkmScreenState extends State<UmkmScreen> {
         ],
       ],
     );
+  }
+
+  List<_ProductCategory> get _categories {
+    final names =
+        _controller.products.map((product) => product.category).toSet();
+    return names.map((name) {
+      final normalized = name.toLowerCase();
+      final icon = normalized.contains('batik')
+          ? Icons.checkroom_outlined
+          : normalized.contains('kerajinan')
+              ? Icons.backpack_outlined
+              : Icons.card_giftcard_outlined;
+      return _ProductCategory(name: name, icon: icon);
+    }).toList();
   }
 }
 

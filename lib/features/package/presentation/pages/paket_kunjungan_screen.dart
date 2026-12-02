@@ -3,11 +3,19 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/config/theme.dart';
 import '../../../../core/utils/url_helper.dart';
+import '../../data/package_repository.dart';
 import '../../domain/entities/package_entities.dart';
 import '../controller/package_controller.dart';
 
 class PaketKunjunganScreen extends StatefulWidget {
-  const PaketKunjunganScreen({super.key});
+  const PaketKunjunganScreen({
+    this.repository,
+    this.refreshToken = 0,
+    super.key,
+  });
+
+  final PackageRepository? repository;
+  final int refreshToken;
 
   @override
   State<PaketKunjunganScreen> createState() => _PaketKunjunganScreenState();
@@ -18,7 +26,21 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
   static const _cardBrown = Color(0xFF4B291F);
   static const _terracotta = Color(0xFFA44132);
 
-  final _controller = PackageController();
+  late final PackageController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PackageController(repository: widget.repository);
+  }
+
+  @override
+  void didUpdateWidget(covariant PaketKunjunganScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _controller.refresh();
+    }
+  }
 
   @override
   void dispose() {
@@ -61,47 +83,96 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
   }
 
   Widget _buildPackageList() {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 20),
-      children: [
-        _buildHero(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: _buildTabs(),
-        ),
-        if (_controller.isPackageTab) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'Pilih pengalaman budaya untuk kunjunganmu',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: _cardBrown,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GridView.builder(
-              itemCount: _controller.packages.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.82,
+    if (_controller.isLoading &&
+        _controller.packages.isEmpty &&
+        _controller.activities.isEmpty) {
+      return const Center(child: Text('Memuat paket dan jadwal...'));
+    }
+    if (_controller.errorMessage != null &&
+        _controller.packages.isEmpty &&
+        _controller.activities.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_controller.errorMessage!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _controller.refresh,
+                child: const Text('Coba lagi'),
               ),
-              itemBuilder: (context, index) =>
-                  _buildPackageCard(_controller.packages[index]),
+            ],
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 20),
+        children: [
+          if (_controller.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'Data mungkin belum terbaru: ${_controller.errorMessage}',
+                style: const TextStyle(color: Colors.red),
+              ),
             ),
-          ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-            child: _buildRoutineCards(),
-          ),
-      ],
+          _buildHero(),
+          if (_controller.packages.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('Belum ada paket aktif.')),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: _buildTabs(),
+            ),
+          if (_controller.isPackageTab) ...[
+            if (_controller.activities.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('Belum ada jadwal rutin.')),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Pilih pengalaman budaya untuk kunjunganmu',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: _cardBrown,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: GridView.builder(
+                itemCount: _controller.packages.length,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.82,
+                ),
+                itemBuilder: (context, index) =>
+                    _buildPackageCard(_controller.packages[index]),
+              ),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+              child: _buildRoutineCards(),
+            ),
+        ],
+      ),
     );
   }
 
@@ -222,8 +293,9 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Image.asset(
-                package.imageAsset ?? 'assets/images/login.jpg',
+              child: _contentImage(
+                package.imageAsset,
+                fallback: 'assets/images/login.jpg',
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               ),
@@ -279,15 +351,16 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
       child: InkWell(
         onTap: () => _controller.openActivity(activity),
         child: SizedBox(
-          height: 94,
+          height: 100,
           child: Row(
             children: [
               Padding(
                 padding: const EdgeInsets.all(7),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
+                  child: _contentImage(
                     activity.imageAsset,
+                    fallback: 'assets/images/login.jpg',
                     width: 72,
                     height: 80,
                     fit: BoxFit.cover,
@@ -367,8 +440,9 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
         SizedBox(
           height: 210,
           width: double.infinity,
-          child: Image.asset(
-            package.imageAsset ?? 'assets/images/login.jpg',
+          child: _contentImage(
+            package.imageAsset,
+            fallback: 'assets/images/login.jpg',
             fit: BoxFit.cover,
           ),
         ),
@@ -401,6 +475,14 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
                 ),
               ),
               const SizedBox(height: 8),
+              if (package.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    package.description,
+                    style: const TextStyle(color: _cardBrown, fontSize: 12),
+                  ),
+                ),
               for (final facility in package.facilities) _buildBullet(facility),
               _buildBullet('Bebas dokumentasi'),
               _buildBullet('Pengalaman budaya bersama warga'),
@@ -433,6 +515,40 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _contentImage(
+    String? source, {
+    required String fallback,
+    double? width,
+    double? height,
+    BoxFit fit = BoxFit.cover,
+    Alignment alignment = Alignment.center,
+  }) {
+    if (source != null &&
+        (source.startsWith('http://') || source.startsWith('https://'))) {
+      return Image.network(
+        source,
+        width: width,
+        height: height,
+        fit: fit,
+        alignment: alignment,
+        errorBuilder: (_, __, ___) => Image.asset(
+          fallback,
+          width: width,
+          height: height,
+          fit: fit,
+          alignment: alignment,
+        ),
+      );
+    }
+    return Image.asset(
+      source != null && source.startsWith('assets/') ? source : fallback,
+      width: width,
+      height: height,
+      fit: fit,
+      alignment: alignment,
     );
   }
 
@@ -503,7 +619,11 @@ class _PaketKunjunganScreenState extends State<PaketKunjunganScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(activity.imageAsset, fit: BoxFit.cover),
+              _contentImage(
+                activity.imageAsset,
+                fallback: 'assets/images/login.jpg',
+                fit: BoxFit.cover,
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

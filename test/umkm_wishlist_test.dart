@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:polowijen_mobile/features/umkm/presentation/pages/umkm_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/content_fixtures.dart';
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -15,7 +17,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: UmkmScreen()));
+    await tester.pumpWidget(
+      MaterialApp(home: UmkmScreen(repository: FixtureUmkmRepository())),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Buka wishlist'));
     await tester.pumpAndSettle();
@@ -36,7 +40,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: UmkmScreen()));
+    await tester.pumpWidget(
+      MaterialApp(home: UmkmScreen(repository: FixtureUmkmRepository())),
+    );
     await tester.pumpAndSettle();
 
     final saveButtons = find.byTooltip('Simpan ke wishlist');

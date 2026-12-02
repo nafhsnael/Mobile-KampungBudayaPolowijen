@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../event/domain/entities/cultural_event.dart';
+import '../../../event/data/event_repository.dart';
 import '../../../event/presentation/pages/event_screen.dart';
 import '../../../home/presentation/pages/article_screen.dart';
 import '../../../home/presentation/pages/explore_screen.dart';
 import '../../../home/presentation/pages/home_screen.dart';
+import '../../../package/data/package_repository.dart';
 import '../../../package/presentation/pages/paket_kunjungan_screen.dart';
 import '../../../profile/presentation/pages/profile_screen.dart';
 import '../../../tour_guide/presentation/widgets/tour_guide_launcher.dart';
+import '../../../umkm/data/umkm_repository.dart';
 import '../../../umkm/presentation/pages/umkm_screen.dart';
 import '../controller/main_container_controller.dart';
 
@@ -15,11 +17,17 @@ class MainContainerScreen extends StatefulWidget {
   const MainContainerScreen({
     this.initialIndex = 0,
     this.userName,
+    this.eventRepository,
+    this.packageRepository,
+    this.umkmRepository,
     super.key,
   }) : assert(initialIndex >= 0 && initialIndex < 5);
 
   final int initialIndex;
   final String? userName;
+  final EventRepository? eventRepository;
+  final PackageRepository? packageRepository;
+  final UmkmRepository? umkmRepository;
 
   @override
   State<MainContainerScreen> createState() => _MainContainerScreenState();
@@ -27,6 +35,22 @@ class MainContainerScreen extends StatefulWidget {
 
 class _MainContainerScreenState extends State<MainContainerScreen> {
   late final MainContainerController _controller;
+  final List<int> _refreshTokens = List.filled(5, 0);
+
+  void _selectTab(int index) {
+    _refreshTokens[index]++;
+    _controller.selectTab(index);
+  }
+
+  void _goToTab(int index) {
+    _refreshTokens[index]++;
+    _controller.goToTab(index);
+  }
+
+  void _openEvent(String name) {
+    _refreshTokens[3]++;
+    _controller.openEvent(name);
+  }
 
   static const _destinations = [
     _TabDestination(
@@ -75,16 +99,25 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
     final screens = [
       HomeScreen(
         userName: _controller.userName,
-        onNavigateToTab: _controller.goToTab,
+        onNavigateToTab: _goToTab,
         onOpenArticle: _controller.openArticle,
         onOpenExplore: _controller.openExplore,
-        onOpenEvent: () => _controller.openEvent(CulturalEvent.tariTopengName),
+        onOpenEvent: _openEvent,
+        eventRepository: widget.eventRepository,
       ),
-      const UmkmScreen(),
-      const PaketKunjunganScreen(),
+      UmkmScreen(
+        repository: widget.umkmRepository,
+        refreshToken: _refreshTokens[1],
+      ),
+      PaketKunjunganScreen(
+        repository: widget.packageRepository,
+        refreshToken: _refreshTokens[2],
+      ),
       EventScreen(
         onOpenProfile: _controller.openProfile,
         openEventName: _controller.openEventName,
+        repository: widget.eventRepository,
+        refreshToken: _refreshTokens[3],
       ),
       ProfileScreen(
         userName: _controller.userName,
@@ -98,7 +131,7 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
           : _controller.showExplore
               ? ExploreScreen(
                   onBack: _controller.closeExplore,
-                  onOpenEvent: _controller.openEvent,
+                  onOpenEvent: _openEvent,
                 )
               : IndexedStack(
                   index: _controller.selectedIndex,
@@ -114,7 +147,7 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
         indicatorShape: const CircleBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         selectedIndex: _controller.selectedIndex,
-        onDestinationSelected: _controller.selectTab,
+        onDestinationSelected: _selectTab,
         destinations: [
           for (final destination in _destinations)
             NavigationDestination(

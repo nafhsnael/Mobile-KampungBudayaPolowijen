@@ -17,11 +17,8 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
   static const _terracotta = Color(0xFFA44132);
   static const _gold = Color(0xFFC4933F);
 
-  final _visitorController = TextEditingController(text: '3');
-  final Set<TourInterest> _selectedInterests = {
-    TourInterest.culture,
-    TourInterest.arts,
-  };
+  final _visitorController = TextEditingController();
+  final Set<TourInterest> _selectedInterests = {};
   int _durationHours = 2;
   String? _visitorError;
   TourItinerary? _itinerary;
@@ -140,7 +137,7 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
           ),
           SizedBox(height: 10),
           Text(
-            'Rekomendasi lokal berdasarkan konten KBP',
+            'Aktivitas akan muncul saat data kegiatan tersedia.',
             style: TextStyle(
               color: Color(0xFFFFD98A),
               fontSize: 10,
@@ -202,7 +199,7 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: InputDecoration(
-              hintText: 'Contoh: 3',
+              hintText: 'Jumlah pengunjung',
               suffixText: 'orang',
               errorText: _visitorError,
               border: OutlineInputBorder(
@@ -271,7 +268,7 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Text(
-          'Durasi terlalu singkat untuk aktivitas yang dipilih. Coba tambah durasi kunjungan.',
+          'Belum ada data aktivitas untuk menyusun itinerary.',
           textAlign: TextAlign.center,
         ),
       );

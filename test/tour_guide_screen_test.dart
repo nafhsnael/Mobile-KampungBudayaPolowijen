@@ -14,7 +14,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('generates a local itinerary from duration and interests',
+  testWidgets('shows an empty state when no activity source is available',
       (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
@@ -22,12 +22,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: TourGuideScreen()));
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.tap(find.text('Budaya'));
     await tester.tap(find.byKey(const ValueKey('create-itinerary')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rencana kunjunganmu'), findsOneWidget);
-    expect(find.text('3 orang'), findsOneWidget);
-    expect(find.textContaining('Mengenal Topeng Malangan'), findsOneWidget);
+    expect(find.text('Belum ada data aktivitas untuk menyusun itinerary.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

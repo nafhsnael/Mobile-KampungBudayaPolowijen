@@ -1,31 +1,63 @@
+import '../../../core/services/mobile_api_client.dart';
 import '../../../core/utils/session_storage.dart';
 import '../domain/entities/auth_session.dart';
 
-/// Pintu data autentikasi (dipakai bersama oleh login dan register).
-/// Sekarang hanya menyimpan sesi lokal; nanti ganti isinya jadi panggilan
-/// API backend, lalu ubah JSON balasan jadi [AuthSession].
-/// Controller dan UI tidak perlu berubah.
 class AuthRepository {
-  /// Login. Return [AuthSession] kalau berhasil, null kalau gagal disimpan.
-  /// Saat ini password belum diperiksa ke mana pun, dan nama sesi memakai
-  /// isi kolom email (sama seperti perilaku sebelumnya).
+  AuthRepository({MobileApiClient? apiClient})
+      : _apiClient = apiClient ?? MobileApiClient();
+
+  final MobileApiClient _apiClient;
+
   Future<AuthSession?> login({
     required String email,
     required String password,
   }) async {
-    final saved = await SessionStorage.saveSession(email);
-    return saved ? AuthSession(name: email, email: email) : null;
+    final data = await _apiClient.postData(
+      'auth/login',
+      body: {'email': email, 'password': password},
+    );
+    return _saveSession(data);
   }
 
-  /// Daftar akun baru. Return [AuthSession] kalau berhasil, null kalau gagal.
-  /// Saat ini email dan password belum dikirim ke mana pun; baru nama yang
-  /// disimpan sebagai sesi.
   Future<AuthSession?> register({
     required String name,
     required String email,
     required String password,
   }) async {
-    final saved = await SessionStorage.saveSession(name);
-    return saved ? AuthSession(name: name, email: email) : null;
+    await _apiClient.postData(
+      'auth/register',
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'passwordConfirmation': password,
+      },
+    );
+    final data = await _apiClient.postData(
+      'auth/login',
+      body: {'email': email, 'password': password},
+    );
+    return _saveSession(data);
+  }
+
+  Future<AuthSession?> _saveSession(Map<String, dynamic> data) async {
+    final user = data['user'];
+    final token = data['access_token'];
+    if (user is! Map ||
+        user['name'] is! String ||
+        user['email'] is! String ||
+        token is! String ||
+        token.isEmpty) {
+      throw StateError('Format data autentikasi dari API tidak sesuai.');
+    }
+
+    final name = user['name'] as String;
+    final email = user['email'] as String;
+    final saved = await SessionStorage.saveSession(
+      name,
+      email: email,
+      accessToken: token,
+    );
+    return saved ? AuthSession(name: name, email: email, token: token) : null;
   }
 }

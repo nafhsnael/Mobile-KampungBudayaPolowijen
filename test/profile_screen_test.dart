@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:polowijen_mobile/core/config/routes.dart';
 import 'package:polowijen_mobile/core/utils/session_storage.dart';
+import 'package:polowijen_mobile/features/profile/data/profile_repository.dart';
+import 'package:polowijen_mobile/features/profile/domain/entities/app_user.dart';
 import 'package:polowijen_mobile/features/profile/presentation/pages/profile_screen.dart';
 
 void main() {
@@ -14,7 +16,11 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await SessionStorage.saveSession('Tester');
+    await SessionStorage.saveSession(
+      'Tester',
+      email: 'tester@polowijen.test',
+      accessToken: 'test-token',
+    );
   });
 
   testWidgets('profile shows edit fields and account actions without overflow',
@@ -25,7 +31,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: ProfileScreen(userName: 'Tester')),
+      MaterialApp(
+        home: ProfileScreen(
+          userName: 'Tester',
+          repository: _ProfileRepository(),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -36,7 +47,7 @@ void main() {
     expect(find.text('Konfirmasi Password'), findsOneWidget);
     expect(find.text('Simpan'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(4));
+    expect(find.byType(TextField), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
 
@@ -52,6 +63,7 @@ void main() {
       MaterialApp(
         home: ProfileScreen(
           userName: 'Tester',
+          repository: _ProfileRepository(),
           onUserNameChanged: (name) => updatedName = name,
         ),
       ),
@@ -99,4 +111,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Login page'), findsOneWidget);
   });
+}
+
+class _ProfileRepository extends ProfileRepository {
+  @override
+  Future<bool> isLoggedIn() async => true;
+
+  @override
+  Future<AppUser> getProfile() async =>
+      const AppUser(name: 'Tester', email: 'tester@polowijen.test');
+
+  @override
+  Future<bool> updateUserName(String name) =>
+      SessionStorage.updateUserName(name);
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+    required String confirmation,
+  }) async {}
+
+  @override
+  Future<bool> clearSession() => SessionStorage.clearSession();
 }

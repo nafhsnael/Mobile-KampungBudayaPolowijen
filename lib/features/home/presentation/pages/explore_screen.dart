@@ -168,6 +168,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _buildCategoryList() {
     final categories = _controller.categories;
+    if (categories.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Belum ada data budaya tersedia.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _brown),
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
       children: [

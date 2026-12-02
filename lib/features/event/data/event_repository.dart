@@ -1,42 +1,40 @@
 import '../domain/entities/cultural_event.dart';
+import '../../../core/services/mobile_api_client.dart';
 
-/// Satu-satunya pintu ambil data event.
-/// Sekarang hardcode; nanti ganti isi getEvents() jadi panggilan API backend.
 class EventRepository {
-  List<CulturalEvent> getEvents() {
-    return [
-      CulturalEvent(
-        name: CulturalEvent.tariTopengName,
-        subtitle: 'Warisan tari topeng khas Malang.',
-        shortDescription: 'Warisan tari topeng khas Malang.',
-        description:
-            'Saksikan tari Topeng Malangan dengan gerak, iringan musik, dan karakter yang khas. Kenali cerita di balik setiap topeng serta pesan simbolik dalam merawat warisan budaya Polowijen.',
-        imagePath: 'assets/images/taritopeng.png',
-        date: DateTime(2026, 10, 25),
-        location: 'Kampung Budaya Polowijen, Malang',
-      ),
-      CulturalEvent(
-        name: CulturalEvent.festivalBatikName,
-        subtitle: 'Ragam batik dan cerita budaya lokal.',
-        shortDescription:
-            'Kenali batik khas Polowijen melalui karya dan tradisi lokal.',
-        description:
-            'Kenali ragam motif batik dan karya perajin Polowijen. Temukan cerita di balik proses membatik serta semangat warga dalam merawat kerajinan dan budaya lokal.',
-        imagePath: 'assets/images/mbatik.png',
-        date: DateTime(2026, 11, 8),
-        location: 'Kampung Budaya Polowijen, Malang',
-      ),
-      CulturalEvent(
-        name: CulturalEvent.megenganNyadranName,
-        subtitle: 'Tradisi syukur dan kebersamaan warga.',
-        shortDescription:
-            'Mengenal tradisi masyarakat dalam menyambut Ramadan dan menghormati leluhur.',
-        description:
-            'Megengan dan Nyadran menjadi ruang untuk bersyukur, mengenang leluhur, dan mempererat kebersamaan. Kenali tradisi warga Polowijen melalui doa bersama dan sajian khas yang penuh makna.',
-        imagePath: 'assets/images/nyadran.png',
-        date: DateTime(2027, 3, 20),
-        location: 'Kampung Budaya Polowijen, Malang',
-      ),
-    ];
+  EventRepository({MobileApiClient? apiClient})
+      : _apiClient = apiClient ?? MobileApiClient();
+
+  final MobileApiClient _apiClient;
+
+  Future<List<CulturalEvent>> getEvents() async {
+    final rows = await _apiClient.getList('content/events');
+    return rows.map((row) {
+      final name = row['name']?.toString() ?? '';
+      final description = row['description']?.toString() ?? '';
+      final capacity = row['capacity']?.toString() ?? '';
+      final price = row['price']?.toString() ?? '';
+      final date = DateTime.tryParse(row['eventDate']?.toString() ?? '');
+      if (row['id'] == null || name.isEmpty || date == null) {
+        throw StateError('Format data event dari API tidak sesuai.');
+      }
+      return CulturalEvent(
+        id: row['id']?.toString(),
+        name: name,
+        subtitle: description.isEmpty ? name : description,
+        shortDescription: description.isEmpty ? name : description,
+        description: description,
+        imagePath: row['posterUrl']?.toString() ?? '',
+        date: date,
+        quota: _parseInteger(capacity),
+        price: _parseInteger(price),
+      );
+    }).toList();
+  }
+
+  int? _parseInteger(String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.isNotEmpty) return int.tryParse(digits);
+    return value.trim().isNotEmpty ? 0 : null;
   }
 }

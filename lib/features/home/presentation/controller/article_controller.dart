@@ -6,5 +6,5 @@ class ArticleController {
   ArticleController({HomeRepository? repository})
       : article = (repository ?? HomeRepository()).getArticle();
 
-  final ArticleContent article;
+  final ArticleContent? article;
 }

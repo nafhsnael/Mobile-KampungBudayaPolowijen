@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../event/data/event_repository.dart';
 import '../../domain/entities/visitor_review.dart';
 import '../controller/home_controller.dart';
 
@@ -10,6 +11,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenArticle,
     this.onOpenExplore,
     this.onOpenEvent,
+    this.eventRepository,
     super.key,
   });
 
@@ -17,7 +19,8 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateToTab;
   final VoidCallback? onOpenArticle;
   final VoidCallback? onOpenExplore;
-  final VoidCallback? onOpenEvent;
+  final ValueChanged<String>? onOpenEvent;
+  final EventRepository? eventRepository;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -29,7 +32,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _cream = Color(0xFFFFF7EA);
   static const _terracotta = Color(0xFFA44132);
 
-  final _controller = HomeController();
+  late final HomeController _controller = HomeController(
+    eventRepository: widget.eventRepository,
+  );
 
   @override
   void dispose() {
@@ -72,199 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showRatingDialog() async {
-    var visitorName = '';
-    var visitorComment = '';
-    var selectedRating = 0;
-    String? validationMessage;
-
-    final review = await showDialog<VisitorReview>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final availableHeight = MediaQuery.sizeOf(context).height -
-              MediaQuery.viewInsetsOf(context).vertical -
-              32;
-
-          return Dialog(
-            backgroundColor: _cream,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 16,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 500,
-                maxHeight: availableHeight,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'MASUKAN PENGUNJUNG',
-                                style: TextStyle(
-                                  color: _terracotta,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 2,
-                                ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Bagaimana pengalamanmu?',
-                                style: TextStyle(
-                                  color: Color(0xFF302F2B),
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Tutup',
-                          onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Bagikan penilaianmu untuk membantu kami merawat '
-                      'pengalaman di Kampung Budaya Polowijen.',
-                      style: TextStyle(
-                        color: Color(0xFF796B60),
-                        fontSize: 14,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const _ReviewFieldLabel('Nama', optional: true),
-                    const SizedBox(height: 6),
-                    TextField(
-                      textCapitalization: TextCapitalization.words,
-                      onChanged: (value) => visitorName = value,
-                      decoration: _reviewInputDecoration(hint: 'Nama kamu'),
-                    ),
-                    const SizedBox(height: 18),
-                    const _ReviewFieldLabel('Ulasan'),
-                    const SizedBox(height: 6),
-                    TextField(
-                      minLines: 4,
-                      maxLines: 4,
-                      maxLength: 500,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (value) => visitorComment = value,
-                      decoration: _reviewInputDecoration(
-                        hint: 'Ceritakan pengalamanmu',
-                      ).copyWith(
-                        counterStyle: const TextStyle(
-                          color: Color(0xFF796B60),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: List.generate(
-                        5,
-                        (index) => IconButton(
-                          tooltip: 'Beri ${index + 1} bintang',
-                          onPressed: () => setDialogState(() {
-                            selectedRating = index + 1;
-                            validationMessage = null;
-                          }),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 52,
-                            height: 48,
-                          ),
-                          iconSize: 36,
-                          color: _gold,
-                          icon: Icon(
-                            index < selectedRating
-                                ? Icons.star
-                                : Icons.star_border,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (validationMessage != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        validationMessage!,
-                        style: const TextStyle(
-                          color: _terracotta,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _terracotta,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                        ),
-                        onPressed: () {
-                          final message = _controller.validateReview(
-                            rating: selectedRating,
-                            comment: visitorComment,
-                          );
-                          if (message != null) {
-                            setDialogState(() => validationMessage = message);
-                            return;
-                          }
-
-                          Navigator.pop(
-                            dialogContext,
-                            _controller.createReview(
-                              name: visitorName,
-                              comment: visitorComment,
-                              rating: selectedRating,
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Kirim ulasan',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    if (review == null || !mounted) return;
-
-    await _controller.addReview(review);
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Terima kasih atas ulasanmu!')),
+      const SnackBar(content: Text('API ulasan belum tersedia.')),
     );
   }
 
@@ -381,28 +195,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  InputDecoration _reviewInputDecoration({required String hint}) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF998C81), fontSize: 14),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
-        borderSide: const BorderSide(color: Color(0xFFE5D9CB)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
-        borderSide: const BorderSide(color: Color(0xFFE5D9CB)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
-        borderSide: const BorderSide(color: _gold, width: 1.5),
-      ),
-    );
-  }
-
   Widget _buildVisitorReviewCard(VisitorReview review) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -493,7 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 6),
             InkWell(
               borderRadius: BorderRadius.circular(22),
-              onTap: widget.onOpenEvent ?? () => _navigateToTab(3),
+              onTap: () {
+                final event = _controller.nearestEvent;
+                if (event == null) {
+                  _navigateToTab(3);
+                } else {
+                  widget.onOpenEvent?.call(event.name);
+                }
+              },
               child: _buildEventCard(),
             ),
             const SizedBox(height: 22),
@@ -579,6 +378,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBanner() {
     final banners = _controller.banners;
     final bannerIndex = _controller.bannerIndex;
+    if (banners.isEmpty) {
+      return Container(
+        height: 176,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _brown,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: const Text(
+          'Belum ada cerita tersedia.',
+          style: TextStyle(color: _cream),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 176,
@@ -746,6 +559,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEventCard() {
+    final event = _controller.nearestEvent;
+    if (_controller.isEventLoading) {
+      return const SizedBox(
+        height: 142,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (event == null) {
+      return Container(
+        height: 142,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _brown,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Text(
+          _controller.eventError == null
+              ? 'Belum ada kegiatan terdekat.'
+              : _controller.eventError!,
+          style: const TextStyle(color: _cream),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
     return Container(
       height: 142,
       padding: const EdgeInsets.all(14),
@@ -761,11 +599,19 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(15),
-            child: Image.asset(
-              'assets/images/taritopeng.png',
+            child: SizedBox(
               width: 116,
               height: double.infinity,
-              fit: BoxFit.cover,
+              child: event.imagePath.startsWith('http')
+                  ? Image.network(
+                      event.imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.event_outlined,
+                        color: _gold,
+                      ),
+                    )
+                  : const Icon(Icons.event_outlined, color: _gold),
             ),
           ),
           const SizedBox(width: 14),
@@ -774,17 +620,21 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
-                  'Tari Topeng',
-                  style: TextStyle(
+                Text(
+                  event.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     color: _gold,
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
-                  'Nikmati pertunjukan tari topeng khas Malang yang menghidupkan kisah dan tradisi Kampung Budaya Polowijen.',
+                Text(
+                  event.description.isEmpty
+                      ? 'Belum ada deskripsi kegiatan.'
+                      : event.description,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -806,7 +656,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    onPressed: widget.onOpenEvent ?? () => _navigateToTab(3),
+                    onPressed: () {
+                      final onOpenEvent = widget.onOpenEvent;
+                      if (onOpenEvent == null) {
+                        _navigateToTab(3);
+                      } else {
+                        onOpenEvent(event.name);
+                      }
+                    },
                     icon: const Text('Ikuti Acara'),
                     label: const Icon(Icons.chevron_right, size: 17),
                     iconAlignment: IconAlignment.start,
@@ -847,7 +704,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Kenali Kampung Budaya Polowijen',
+                  'Informasi Kampung Budaya',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -856,7 +713,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 3),
                 const Text(
-                  'Cari tahu lebih banyak tentang sejarah, tradisi dan kehidupan budaya Malang.',
+                  'Belum ada artikel tersedia.',
                   style: TextStyle(
                     color: Color(0xFFD9C9C0),
                     fontSize: 9,
@@ -886,34 +743,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReviewFieldLabel extends StatelessWidget {
-  const _ReviewFieldLabel(this.label, {this.optional = false});
-
-  final String label;
-  final bool optional;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(
-        style: const TextStyle(
-          color: Color(0xFF5E554D),
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-        children: [
-          TextSpan(text: label),
-          if (optional)
-            const TextSpan(
-              text: ' (opsional)',
-              style: TextStyle(fontWeight: FontWeight.w400),
-            ),
         ],
       ),
     );

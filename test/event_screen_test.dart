@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polowijen_mobile/features/event/presentation/pages/event_screen.dart';
 
+import 'helpers/content_fixtures.dart';
+
 void main() {
   testWidgets('each event card opens its detail page', (tester) async {
     tester.view.physicalSize = const Size(430, 932);
@@ -9,7 +11,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: EventScreen()));
+    await tester.pumpWidget(
+      MaterialApp(home: EventScreen(repository: FixtureEventRepository())),
+    );
+    await tester.pumpAndSettle();
 
     for (final eventName in [
       'Tari Topeng',

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:polowijen_mobile/core/utils/session_storage.dart';
 import 'package:polowijen_mobile/features/auth/presentation/pages/login_screen.dart';
 import 'package:polowijen_mobile/features/dashboard/presentation/pages/main_container_screen.dart';
 import 'package:polowijen_mobile/features/umkm/presentation/pages/umkm_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/content_fixtures.dart';
 
 void main() {
   setUpAll(() {
@@ -38,9 +41,19 @@ void main() {
 
   testWidgets('bottom navigation switches between all five tabs',
       (tester) async {
+    await SessionStorage.saveSession(
+      'Tester',
+      email: 'tester@polowijen.test',
+      accessToken: 'test-token',
+    );
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainContainerScreen(userName: 'Tester'),
+      MaterialApp(
+        home: MainContainerScreen(
+          userName: 'Tester',
+          eventRepository: FixtureEventRepository(),
+          packageRepository: FixturePackageRepository(),
+          umkmRepository: FixtureUmkmRepository(),
+        ),
       ),
     );
 
@@ -48,7 +61,7 @@ void main() {
       ('Home', 'Kegiatan terdekat'),
       ('UMKM', 'Dukung UMKM Lokal'),
       ('Paket', 'Paket Kunjungan'),
-      ('Event', 'Event & Agenda'),
+      ('Event', 'Informasi & Kegiatan Budaya'),
       ('Profil', 'Tester'),
     ];
 
@@ -71,8 +84,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: UmkmScreen()),
+      MaterialApp(home: UmkmScreen(repository: FixtureUmkmRepository())),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Dukung UMKM Lokal'), findsOneWidget);
     expect(find.text('Produk unggulan'), findsOneWidget);

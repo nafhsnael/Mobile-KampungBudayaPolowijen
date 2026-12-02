@@ -23,16 +23,29 @@ class ProfileController extends ChangeNotifier {
 
   /// Nama dari sesi (null kalau belum login / tidak ada).
   String? userName;
+  String? userEmail;
 
   /// Return pesan error kalau gagal, null kalau berhasil.
   Future<String?> loadSession({String? initialUserName}) async {
     try {
       final loggedIn = await _repository.isLoggedIn();
-      final name = loggedIn
-          ? initialUserName ?? await _repository.getUserName()
-          : null;
       isLoggedIn = loggedIn;
-      userName = name;
+      if (!loggedIn) {
+        userName = null;
+        userEmail = null;
+        _notify();
+        return null;
+      }
+      try {
+        final profile = await _repository.getProfile();
+        userName = profile.name;
+        userEmail = profile.email;
+      } on StateError catch (error) {
+        userName = initialUserName;
+        userEmail = null;
+        _notify();
+        return error.message.toString();
+      }
       _notify();
       return null;
     } on PlatformException {
@@ -44,6 +57,7 @@ class ProfileController extends ChangeNotifier {
 
   Future<ProfileActionResult> saveProfile({
     required String name,
+    required String currentPassword,
     required String password,
     required String confirmation,
   }) async {
@@ -58,7 +72,9 @@ class ProfileController extends ChangeNotifier {
       if (password != confirmation) {
         return const ProfileActionResult('Konfirmasi password tidak cocok.');
       }
-      return const ProfileActionResult('Pengubahan password belum tersedia.');
+      if (currentPassword.isEmpty) {
+        return const ProfileActionResult('Password saat ini wajib diisi.');
+      }
     }
 
     try {
@@ -69,6 +85,13 @@ class ProfileController extends ChangeNotifier {
         );
       }
       userName = name.trim();
+      if (password.isNotEmpty || confirmation.isNotEmpty) {
+        await _repository.changePassword(
+          currentPassword: currentPassword,
+          password: password,
+          confirmation: confirmation,
+        );
+      }
       _notify();
       return const ProfileActionResult(
         'Profil berhasil disimpan.',
@@ -78,6 +101,8 @@ class ProfileController extends ChangeNotifier {
       return const ProfileActionResult(
         'Penyimpanan profil tidak dapat diakses.',
       );
+    } on StateError catch (error) {
+      return ProfileActionResult(error.message.toString());
     }
   }
 
@@ -94,6 +119,8 @@ class ProfileController extends ChangeNotifier {
       return const ProfileActionResult(
         'Penyimpanan sesi tidak dapat diakses.',
       );
+    } on StateError catch (error) {
+      return ProfileActionResult(error.message.toString());
     }
   }
 

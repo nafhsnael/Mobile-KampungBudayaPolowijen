@@ -22,6 +22,24 @@ class _ArticleScreenState extends State<ArticleScreen> {
   @override
   Widget build(BuildContext context) {
     final article = _controller.article;
+    if (article == null) {
+      return Scaffold(
+        backgroundColor: _cream,
+        appBar: AppBar(
+          title: const Text('Artikel'),
+          backgroundColor: _brown,
+          foregroundColor: Colors.white,
+          leading: IconButton(
+            tooltip: 'Kembali ke Home',
+            onPressed: widget.onBack,
+            icon: const Icon(Icons.home_outlined),
+          ),
+        ),
+        body: const Center(
+          child: Text('Belum ada artikel tersedia.'),
+        ),
+      );
+    }
     return SafeArea(
       child: Column(
         children: [

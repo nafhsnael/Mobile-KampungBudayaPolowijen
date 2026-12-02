@@ -90,6 +90,8 @@ class RegisterController extends ChangeNotifier {
       );
     } on PlatformException {
       return const RegisterResult('Penyimpanan akun tidak dapat diakses.');
+    } on StateError catch (error) {
+      return RegisterResult(error.message.toString());
     } finally {
       isLoading = false;
       _notify();

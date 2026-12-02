@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/url_helper.dart';
+import '../../data/event_repository.dart';
 import '../../domain/entities/cultural_event.dart';
 import '../controllers/event_controller.dart';
 
 class EventScreen extends StatefulWidget {
-  const EventScreen({this.onOpenProfile, this.openEventName, super.key});
+  const EventScreen({
+    this.onOpenProfile,
+    this.openEventName,
+    this.repository,
+    this.refreshToken = 0,
+    super.key,
+  });
 
   final VoidCallback? onOpenProfile;
   final String? openEventName;
+  final EventRepository? repository;
+  final int refreshToken;
 
   @override
   State<EventScreen> createState() => _EventScreenState();
@@ -20,11 +29,12 @@ class _EventScreenState extends State<EventScreen> {
   static const _cream = Color(0xFFFFF7EA);
   static const _terracotta = Color(0xFFA44132);
 
-  final _controller = EventController();
+  late final EventController _controller;
 
   @override
   void initState() {
     super.initState();
+    _controller = EventController(repository: widget.repository);
     _controller.selectByName(widget.openEventName);
   }
 
@@ -32,8 +42,12 @@ class _EventScreenState extends State<EventScreen> {
   void didUpdateWidget(covariant EventScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final eventName = widget.openEventName;
-    if (eventName == null || eventName == oldWidget.openEventName) return;
-    _controller.selectByName(eventName);
+    if (eventName != null && eventName != oldWidget.openEventName) {
+      _controller.selectByName(eventName);
+    }
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _controller.refresh();
+    }
   }
 
   @override
@@ -65,67 +79,122 @@ class _EventScreenState extends State<EventScreen> {
       children: [
         _buildHeader(),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
-            children: [
-              _buildIntroductionBanner(),
-              const SizedBox(height: 16),
-              const Text(
-                'Event & Kegiatan',
-                style: TextStyle(
-                  color: _brown,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              const Text(
-                'Jelajahi ragam budaya dan tradisi Polowijen.',
-                style: TextStyle(
-                  color: Color(0xFF837469),
-                  fontSize: 11,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Kegiatan Terdekat',
-                style: TextStyle(
-                  color: _brown,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 7),
-              _buildFeaturedEvent(_controller.featuredEvent),
-              const SizedBox(height: 14),
-              const Text(
-                'Jelajahi Kegiatan',
-                style: TextStyle(
-                  color: _brown,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 7),
-              for (final event in _controller.otherEvents) ...[
-                _buildCompactEvent(event),
-                const SizedBox(height: 8),
-              ],
-              const SizedBox(height: 2),
-              const Text(
-                'Informasi jadwal, lokasi, dan tiket akan dilengkapi setelah tersedia.',
-                style: TextStyle(
-                  color: Color(0xFF837469),
-                  fontSize: 9,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
+          child: _buildEventContent(),
         ),
       ],
     );
   }
+
+  Widget _buildEventContent() {
+    if (_controller.events.isEmpty && _controller.isLoading) {
+      return const Center(child: Text('Memuat event...'));
+    }
+    if (_controller.events.isEmpty && _controller.errorMessage != null) {
+      return _buildLoadError(_controller.errorMessage!);
+    }
+    if (_controller.events.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _controller.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 180),
+            Center(child: Text('Belum ada event tersedia.')),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+        children: [
+          if (_controller.errorMessage != null)
+            _buildInlineError(_controller.errorMessage!),
+          _buildIntroductionBanner(),
+          const SizedBox(height: 16),
+          const Text(
+            'Event & Kegiatan',
+            style: TextStyle(
+              color: _brown,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Jelajahi ragam budaya dan tradisi Polowijen.',
+            style: TextStyle(
+              color: Color(0xFF837469),
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Kegiatan Terdekat',
+            style: TextStyle(
+              color: _brown,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 7),
+          if (_controller.featuredEvent case final event?)
+            _buildFeaturedEvent(event),
+          const SizedBox(height: 14),
+          const Text(
+            'Jelajahi Kegiatan',
+            style: TextStyle(
+              color: _brown,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 7),
+          for (final event in _controller.otherEvents) ...[
+            _buildCompactEvent(event),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 2),
+          const Text(
+            'Informasi jadwal, lokasi, dan tiket akan dilengkapi setelah tersedia.',
+            style: TextStyle(
+              color: Color(0xFF837469),
+              fontSize: 9,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadError(String message) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _controller.refresh,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildInlineError(String message) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          'Data mungkin belum terbaru: $message Tarik layar untuk mencoba lagi.',
+          style: const TextStyle(color: Colors.red),
+        ),
+      );
 
   Widget _buildHeader() {
     return Container(
@@ -340,14 +409,40 @@ class _EventScreenState extends State<EventScreen> {
   Widget _eventThumbnail(String path, double width, double height) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
-      child: Image.asset(
+      child: _eventImage(
+        path,
+        width: width,
+        height: height,
+      ),
+    );
+  }
+
+  Widget _eventImage(
+    String path, {
+    double? width,
+    double? height,
+  }) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
         path,
         width: width,
         height: height,
         fit: BoxFit.cover,
-      ),
-    );
+        errorBuilder: (_, __, ___) => _imagePlaceholder(width, height),
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(path, width: width, height: height, fit: BoxFit.cover);
+    }
+    return _imagePlaceholder(width, height);
   }
+
+  Widget _imagePlaceholder(double? width, double? height) => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFE7D8C8),
+        child: const Icon(Icons.image_not_supported_outlined),
+      );
 
   Widget _detailButton(CulturalEvent event, {required bool compact}) {
     return FilledButton.icon(
@@ -379,7 +474,7 @@ class _EventScreenState extends State<EventScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(event.imagePath, fit: BoxFit.cover),
+              _eventImage(event.imagePath),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -457,19 +552,28 @@ class _EventScreenState extends State<EventScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${event.formattedDate} · ${event.time}',
+                      [
+                        event.formattedDate,
+                        if (event.time?.isNotEmpty == true) event.time!,
+                      ].join(' · '),
                       style: const TextStyle(
                         color: Color(0xFF75665B),
                         fontSize: 10,
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Petunjuk lokasi',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _openLocation(event.location),
-                    icon: const Icon(Icons.map_outlined, color: _brown),
-                  ),
+                  if (event.location?.isNotEmpty == true)
+                    IconButton(
+                      tooltip: 'Petunjuk lokasi',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _openLocation(event.location!),
+                      icon: const Icon(Icons.map_outlined, color: _brown),
+                    )
+                  else
+                    const Text(
+                      'Lokasi belum tersedia',
+                      style: TextStyle(color: Color(0xFF75665B), fontSize: 9),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -496,7 +600,7 @@ class _EventScreenState extends State<EventScreen> {
             style: TextStyle(color: _gold, fontSize: 9),
           ),
           Text(
-            '${event.quota} Kursi',
+            event.quota == null ? 'Kuota belum tersedia' : '${event.quota} Kursi',
             style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
           const SizedBox(height: 10),

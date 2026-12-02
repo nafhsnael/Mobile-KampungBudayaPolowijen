@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/routes.dart';
-import '../../domain/entities/app_user.dart';
+import '../../data/profile_repository.dart';
 import '../controller/profile_controller.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     this.userName,
     this.onUserNameChanged,
+    this.repository,
     super.key,
   });
 
   final String? userName;
   final ValueChanged<String>? onUserNameChanged;
-
-  static const placeholderUser = AppUser(
-    name: 'Pengunjung Polowijen',
-    email: 'pengunjung@example.com',
-  );
+  final ProfileRepository? repository;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -28,18 +25,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _brown = Color(0xFF4B291F);
   static const _terracotta = Color(0xFFA44132);
 
-  final _controller = ProfileController();
+  late final ProfileController _controller;
   late final TextEditingController _nameController;
-  final _emailController =
-      TextEditingController(text: ProfileScreen.placeholderUser.email);
+  final _emailController = TextEditingController();
+  final _currentPasswordController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmationController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _controller = ProfileController(repository: widget.repository);
     _nameController = TextEditingController(
-      text: widget.userName ?? ProfileScreen.placeholderUser.name,
+      text: widget.userName ?? '',
     );
     _loadSession();
   }
@@ -48,6 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _currentPasswordController.dispose();
     _passwordController.dispose();
     _confirmationController.dispose();
     _controller.dispose();
@@ -63,6 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_controller.isLoggedIn == true && name != null) {
       _nameController.text = name;
     }
+    _emailController.text = _controller.userEmail ?? '';
     if (error != null) _showMessage(error);
   }
 
@@ -70,12 +70,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final name = _nameController.text.trim();
     final result = await _controller.saveProfile(
       name: name,
+      currentPassword: _currentPasswordController.text,
       password: _passwordController.text,
       confirmation: _confirmationController.text,
     );
     if (!mounted) return;
     if (result.success) widget.onUserNameChanged?.call(name);
     _showMessage(result.message);
+    if (result.success) {
+      _currentPasswordController.clear();
+      _passwordController.clear();
+      _confirmationController.clear();
+    }
   }
 
   Future<void> _logout() async {
@@ -162,6 +168,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   readOnly: true,
+                ),
+                const SizedBox(height: 12),
+                _ProfileField(
+                  label: 'Password Saat Ini',
+                  controller: _currentPasswordController,
+                  obscureText: true,
                 ),
                 const SizedBox(height: 12),
                 _ProfileField(
