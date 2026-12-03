@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../tour_guide_factory.dart';
 import '../pages/tour_guide_screen.dart';
 
 class TourGuideLauncher extends StatelessWidget {
@@ -20,7 +21,9 @@ class TourGuideLauncher extends StatelessWidget {
       onPressed: () {
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => const TourGuideScreen(),
+            builder: (_) => TourGuideScreen(
+              createTourItinerary: TourGuideFactory.createUseCase(),
+            ),
           ),
         );
       },

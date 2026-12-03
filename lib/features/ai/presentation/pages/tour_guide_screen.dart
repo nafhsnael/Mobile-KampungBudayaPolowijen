@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/entities/tour_activity.dart';
-import '../../domain/services/tour_guide_planner.dart';
+import '../../domain/usecases/create_tour_itinerary.dart';
 
 class TourGuideScreen extends StatefulWidget {
-  const TourGuideScreen({super.key});
+  const TourGuideScreen({
+    required this.createTourItinerary,
+    super.key,
+  });
+
+  final CreateTourItinerary createTourItinerary;
 
   @override
   State<TourGuideScreen> createState() => _TourGuideScreenState();
@@ -21,6 +26,8 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
   final Set<TourInterest> _selectedInterests = {};
   int _durationHours = 2;
   String? _visitorError;
+  String? _requestError;
+  bool _isLoading = false;
   TourItinerary? _itinerary;
 
   @override
@@ -29,12 +36,13 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
     super.dispose();
   }
 
-  void _createItinerary() {
+  Future<void> _createItinerary() async {
     final visitorCount = int.tryParse(_visitorController.text.trim());
     if (visitorCount == null || visitorCount < 1 || visitorCount > 50) {
       setState(() {
         _visitorError = 'Masukkan jumlah pengunjung 1 sampai 50.';
         _itinerary = null;
+        _requestError = null;
       });
       return;
     }
@@ -42,6 +50,7 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
       setState(() {
         _visitorError = null;
         _itinerary = null;
+        _requestError = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pilih minimal satu minat kunjungan.')),
@@ -51,12 +60,24 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
 
     setState(() {
       _visitorError = null;
-      _itinerary = TourGuidePlanner.create(
+      _requestError = null;
+      _itinerary = null;
+      _isLoading = true;
+    });
+    try {
+      final itinerary = await widget.createTourItinerary(
         availableMinutes: _durationHours * 60,
         visitorCount: visitorCount,
         interests: Set.unmodifiable(_selectedInterests),
       );
-    });
+      if (!mounted) return;
+      setState(() => _itinerary = itinerary);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _requestError = 'Gagal menyusun itinerary: $error');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -79,21 +100,66 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const ValueKey('create-itinerary'),
-              onPressed: _createItinerary,
-              icon: const Icon(Icons.auto_awesome),
-              label: const Text('Buat Itinerary'),
+              onPressed: _isLoading ? null : _createItinerary,
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.auto_awesome),
+              label:
+                  Text(_isLoading ? 'Menyusun itinerary…' : 'Buat Itinerary'),
               style: FilledButton.styleFrom(
                 backgroundColor: _terracotta,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
             ),
+            if (_requestError case final error?) ...[
+              const SizedBox(height: 12),
+              Text(
+                error,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ],
             if (_itinerary case final itinerary?) ...[
               const SizedBox(height: 24),
+              if (itinerary.isFallback) ...[
+                _buildFallbackNotice(itinerary.fallbackMessage),
+                const SizedBox(height: 12),
+              ],
               _buildItinerary(itinerary),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackNotice(String? message) {
+    return Container(
+      key: const ValueKey('offline-fallback-notice'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFE8C2),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.wifi_off, color: _brown, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message ??
+                  'Mode offline/fallback: itinerary rule-based digunakan.',
+              style: const TextStyle(color: _brown, fontSize: 12),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -137,7 +203,7 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
           ),
           SizedBox(height: 10),
           Text(
-            'Aktivitas akan muncul saat data kegiatan tersedia.',
+            'Rekomendasi memakai paket dan jadwal rutin KBP yang tersedia.',
             style: TextStyle(
               color: Color(0xFFFFD98A),
               fontSize: 10,
@@ -304,6 +370,17 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
           'Estimasi aktivitas ${_formatDuration(itinerary.totalMinutes)} dari $_durationHours jam',
           style: const TextStyle(color: Color(0xFF75665A), fontSize: 12),
         ),
+        if (itinerary.narration.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            itinerary.narration,
+            style: const TextStyle(
+              color: _brown,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         for (var index = 0; index < itinerary.steps.length; index++)
           _buildStep(itinerary.steps[index], index),
@@ -414,6 +491,38 @@ class _TourGuideScreenState extends State<TourGuideScreen> {
                             height: 1.4,
                           ),
                         ),
+                        if (step.activity.schedule case final schedule?) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Jadwal: $schedule',
+                            style: const TextStyle(
+                              color: Color(0xFF75665A),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                        if (step.reason.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            step.reason,
+                            style: const TextStyle(
+                              color: _brown,
+                              fontSize: 11,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                        if (step.tips.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tips: ${step.tips}',
+                            style: const TextStyle(
+                              color: Color(0xFF75665A),
+                              fontSize: 10,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 7),
                         Text(
                           'Durasi ${step.activity.durationMinutes} menit'

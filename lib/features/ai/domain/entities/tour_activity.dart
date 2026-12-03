@@ -25,6 +25,8 @@ class TourActivity {
     required this.durationMinutes,
     required this.interests,
     required this.icon,
+    this.schedule,
+    this.maxVisitors,
   });
 
   final String title;
@@ -32,6 +34,8 @@ class TourActivity {
   final int durationMinutes;
   final Set<TourInterest> interests;
   final TourActivityIcon icon;
+  final String? schedule;
+  final int? maxVisitors;
 }
 
 class TourItineraryStep {
@@ -40,12 +44,16 @@ class TourItineraryStep {
     required this.startMinute,
     required this.endMinute,
     required this.travelBeforeMinutes,
+    this.reason = '',
+    this.tips = '',
   });
 
   final TourActivity activity;
   final int startMinute;
   final int endMinute;
   final int travelBeforeMinutes;
+  final String reason;
+  final String tips;
 }
 
 class TourItinerary {
@@ -54,10 +62,16 @@ class TourItinerary {
     required this.availableMinutes,
     required this.steps,
     required this.totalMinutes,
+    this.narration = '',
+    this.isFallback = false,
+    this.fallbackMessage,
   });
 
   final int visitorCount;
   final int availableMinutes;
   final List<TourItineraryStep> steps;
   final int totalMinutes;
+  final String narration;
+  final bool isFallback;
+  final String? fallbackMessage;
 }

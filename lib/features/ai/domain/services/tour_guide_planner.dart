@@ -9,6 +9,19 @@ class TourGuidePlanner {
     required int availableMinutes,
     required int visitorCount,
     required Set<TourInterest> interests,
+  }) =>
+      createFromActivities(
+        activities: activities,
+        availableMinutes: availableMinutes,
+        visitorCount: visitorCount,
+        interests: interests,
+      );
+
+  static TourItinerary createFromActivities({
+    required List<TourActivity> activities,
+    required int availableMinutes,
+    required int visitorCount,
+    required Set<TourInterest> interests,
   }) {
     if (availableMinutes <= 0) {
       throw ArgumentError.value(availableMinutes, 'availableMinutes');
@@ -22,6 +35,8 @@ class TourGuidePlanner {
 
     final rankedActivities = activities
         .where((activity) =>
+            (activity.maxVisitors == null ||
+                visitorCount <= activity.maxVisitors!) &&
             activity.interests.any((interest) => interests.contains(interest)))
         .toList()
       ..sort((first, second) {
@@ -46,6 +61,10 @@ class TourGuidePlanner {
           startMinute: startMinute,
           endMinute: endMinute,
           travelBeforeMinutes: travelMinutes,
+          reason: 'Sesuai dengan minat kunjungan yang dipilih.',
+          tips: activity.schedule == null
+              ? ''
+              : 'Periksa jadwal kegiatan: ${activity.schedule}.',
         ),
       );
       elapsedMinutes = endMinute;
@@ -56,6 +75,9 @@ class TourGuidePlanner {
       availableMinutes: availableMinutes,
       steps: List.unmodifiable(steps),
       totalMinutes: elapsedMinutes,
+      narration: 'Rencana disusun dengan pencocokan minat dan batas waktu.',
+      isFallback: true,
+      fallbackMessage: 'Mode offline/fallback: itinerary rule-based digunakan.',
     );
   }
 

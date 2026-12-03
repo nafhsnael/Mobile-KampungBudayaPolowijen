@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:polowijen_mobile/features/tour_guide/domain/entities/tour_activity.dart';
-import 'package:polowijen_mobile/features/tour_guide/domain/services/tour_guide_planner.dart';
+import 'package:polowijen_mobile/features/ai/domain/entities/tour_activity.dart';
+import 'package:polowijen_mobile/features/ai/domain/services/tour_guide_planner.dart';
 
 void main() {
-  test('itinerary stays empty until activities are configured from real data', () {
+  test('itinerary stays empty until activities are configured from real data',
+      () {
     final itinerary = TourGuidePlanner.create(
       availableMinutes: 120,
       visitorCount: 3,

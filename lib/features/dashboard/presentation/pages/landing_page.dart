@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/routes.dart';
-import '../../../tour_guide/presentation/widgets/tour_guide_launcher.dart';
+import '../../../ai/presentation/widgets/tour_guide_launcher.dart';
 
 class LandingPage extends StatelessWidget {
   const LandingPage({super.key});

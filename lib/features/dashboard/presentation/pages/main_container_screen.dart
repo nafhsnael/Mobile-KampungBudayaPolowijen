@@ -8,7 +8,7 @@ import '../../../home/presentation/pages/home_screen.dart';
 import '../../../package/data/package_repository.dart';
 import '../../../package/presentation/pages/paket_kunjungan_screen.dart';
 import '../../../profile/presentation/pages/profile_screen.dart';
-import '../../../tour_guide/presentation/widgets/tour_guide_launcher.dart';
+import '../../../ai/presentation/widgets/tour_guide_launcher.dart';
 import '../../../umkm/data/umkm_repository.dart';
 import '../../../umkm/presentation/pages/umkm_screen.dart';
 import '../controller/main_container_controller.dart';
