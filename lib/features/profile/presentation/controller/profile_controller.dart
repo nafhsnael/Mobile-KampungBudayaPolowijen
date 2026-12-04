@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/services/mobile_api_client.dart';
 import '../../data/profile_repository.dart';
 
 /// Hasil sebuah aksi: UI tinggal menampilkan [message] dan melihat [success].
@@ -45,6 +46,11 @@ class ProfileController extends ChangeNotifier {
         userEmail = null;
         _notify();
         return error.message.toString();
+      } on ApiException catch (error) {
+        userName = initialUserName;
+        userEmail = null;
+        _notify();
+        return error.message;
       }
       _notify();
       return null;
@@ -103,6 +109,8 @@ class ProfileController extends ChangeNotifier {
       );
     } on StateError catch (error) {
       return ProfileActionResult(error.message.toString());
+    } on ApiException catch (error) {
+      return ProfileActionResult(error.message);
     }
   }
 
@@ -121,6 +129,8 @@ class ProfileController extends ChangeNotifier {
       );
     } on StateError catch (error) {
       return ProfileActionResult(error.message.toString());
+    } on ApiException catch (error) {
+      return ProfileActionResult(error.message);
     }
   }
 

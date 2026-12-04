@@ -23,7 +23,8 @@ class UmkmRepository {
         category: row['category']?.toString() ?? '',
         whatsappNumber:
             row['whatsapp_number']?.toString() ?? _artisanWhatsAppNumber,
-        imageUrl: row['cover_url']?.toString(),
+        imageUrl: (row['imageUrl'] ?? row['image_url'] ?? row['cover_url'])
+            ?.toString(),
       );
     }).toList();
   }

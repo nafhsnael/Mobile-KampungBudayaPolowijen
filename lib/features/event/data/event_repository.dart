@@ -8,7 +8,7 @@ class EventRepository {
   final MobileApiClient _apiClient;
 
   Future<List<CulturalEvent>> getEvents() async {
-    final rows = await _apiClient.getList('content/events');
+    final rows = await _apiClient.getList('events');
     return rows.map((row) {
       final name = row['name']?.toString() ?? '';
       final description = row['description']?.toString() ?? '';

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/services/mobile_api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../domain/entities/auth_session.dart';
 
@@ -90,6 +91,8 @@ class RegisterController extends ChangeNotifier {
       );
     } on PlatformException {
       return const RegisterResult('Penyimpanan akun tidak dapat diakses.');
+    } on ApiException catch (error) {
+      return RegisterResult(error.message);
     } on StateError catch (error) {
       return RegisterResult(error.message.toString());
     } finally {

@@ -2,6 +2,8 @@ import 'package:polowijen_mobile/features/event/data/event_repository.dart';
 import 'package:polowijen_mobile/features/event/domain/entities/cultural_event.dart';
 import 'package:polowijen_mobile/features/package/data/package_repository.dart';
 import 'package:polowijen_mobile/features/package/domain/entities/package_entities.dart';
+import 'package:polowijen_mobile/features/profile/data/profile_repository.dart';
+import 'package:polowijen_mobile/features/profile/domain/entities/app_user.dart';
 import 'package:polowijen_mobile/features/umkm/data/umkm_repository.dart';
 import 'package:polowijen_mobile/features/umkm/domain/entities/umkm_product.dart';
 
@@ -98,4 +100,15 @@ class FixtureUmkmRepository extends UmkmRepository {
           imageUrl: 'assets/images/masak.webp',
         ),
       ];
+}
+
+class FixtureProfileRepository extends ProfileRepository {
+  @override
+  Future<bool> isLoggedIn() async => true;
+
+  @override
+  Future<AppUser> getProfile() async => const AppUser(
+        name: 'Tester',
+        email: 'tester@polowijen.test',
+      );
 }

@@ -24,34 +24,24 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    await _apiClient.postData(
-      'auth/register',
-      body: {
-        'name': name,
-        'email': email,
-        'password': password,
-        'passwordConfirmation': password,
-      },
+    throw const ApiException(
+      'Pendaftaran akun belum tersedia pada backend production.',
+      type: ApiErrorType.unsupported,
     );
-    final data = await _apiClient.postData(
-      'auth/login',
-      body: {'email': email, 'password': password},
-    );
-    return _saveSession(data);
   }
 
   Future<AuthSession?> _saveSession(Map<String, dynamic> data) async {
     final user = data['user'];
-    final token = data['access_token'];
+    final token = data['accessToken'];
     if (user is! Map ||
-        user['name'] is! String ||
+        user['fullName'] is! String ||
         user['email'] is! String ||
         token is! String ||
         token.isEmpty) {
       throw StateError('Format data autentikasi dari API tidak sesuai.');
     }
 
-    final name = user['name'] as String;
+    final name = user['fullName'] as String;
     final email = user['email'] as String;
     final saved = await SessionStorage.saveSession(
       name,

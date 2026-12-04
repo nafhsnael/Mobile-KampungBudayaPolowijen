@@ -7,6 +7,7 @@ import '../../../home/presentation/pages/explore_screen.dart';
 import '../../../home/presentation/pages/home_screen.dart';
 import '../../../package/data/package_repository.dart';
 import '../../../package/presentation/pages/paket_kunjungan_screen.dart';
+import '../../../profile/data/profile_repository.dart';
 import '../../../profile/presentation/pages/profile_screen.dart';
 import '../../../ai/presentation/widgets/tour_guide_launcher.dart';
 import '../../../umkm/data/umkm_repository.dart';
@@ -20,6 +21,7 @@ class MainContainerScreen extends StatefulWidget {
     this.eventRepository,
     this.packageRepository,
     this.umkmRepository,
+    this.profileRepository,
     super.key,
   }) : assert(initialIndex >= 0 && initialIndex < 5);
 
@@ -28,6 +30,7 @@ class MainContainerScreen extends StatefulWidget {
   final EventRepository? eventRepository;
   final PackageRepository? packageRepository;
   final UmkmRepository? umkmRepository;
+  final ProfileRepository? profileRepository;
 
   @override
   State<MainContainerScreen> createState() => _MainContainerScreenState();
@@ -122,6 +125,7 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
       ProfileScreen(
         userName: _controller.userName,
         onUserNameChanged: _controller.updateUserName,
+        repository: widget.profileRepository,
       ),
     ];
 

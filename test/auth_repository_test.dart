@@ -25,10 +25,10 @@ void main() {
           jsonEncode({
             'data': {
               'user': {
-                'name': 'Visitor',
+                'fullName': 'Visitor',
                 'email': 'visitor@example.test',
               },
-              'access_token': 'signed-token',
+              'accessToken': 'signed-token',
             },
           }),
           200,
@@ -47,45 +47,25 @@ void main() {
     expect(await SessionStorage.getEmail(), 'visitor@example.test');
   });
 
-  test('registration creates the database account then obtains a login token',
+  test('registration reports that the production API does not provide it',
       () async {
     var requestCount = 0;
     final apiClient = MobileApiClient(
       client: MockClient((request) async {
         requestCount++;
-        if (request.url.path.endsWith('/auth/register')) {
-          expect(jsonDecode(request.body), {
-            'name': 'Visitor',
-            'email': 'visitor@example.test',
-            'password': 'secret123',
-            'passwordConfirmation': 'secret123',
-          });
-          return http.Response(
-            jsonEncode({'data': {'user': {'id': 'user-id'}}}),
-            201,
-          );
-        }
-        expect(request.url.path, endsWith('/auth/login'));
-        return http.Response(
-          jsonEncode({
-            'data': {
-              'user': {'name': 'Visitor', 'email': 'visitor@example.test'},
-              'access_token': 'signed-token',
-            },
-          }),
-          200,
-        );
+        fail('Registration must not call an endpoint absent from production.');
       }),
     );
 
-    final session = await AuthRepository(apiClient: apiClient).register(
-      name: 'Visitor',
-      email: 'visitor@example.test',
-      password: 'secret123',
+    await expectLater(
+      AuthRepository(apiClient: apiClient).register(
+        name: 'Visitor',
+        email: 'visitor@example.test',
+        password: 'secret123',
+      ),
+      throwsA(isA<ApiException>()),
     );
 
-    expect(requestCount, 2);
-    expect(session?.token, 'signed-token');
-    expect(await SessionStorage.getAccessToken(), 'signed-token');
+    expect(requestCount, 0);
   });
 }

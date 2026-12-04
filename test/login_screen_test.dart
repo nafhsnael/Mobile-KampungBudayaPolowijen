@@ -53,6 +53,7 @@ void main() {
           eventRepository: FixtureEventRepository(),
           packageRepository: FixturePackageRepository(),
           umkmRepository: FixtureUmkmRepository(),
+          profileRepository: FixtureProfileRepository(),
         ),
       ),
     );

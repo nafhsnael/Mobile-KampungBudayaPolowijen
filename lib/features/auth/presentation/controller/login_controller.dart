@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/services/mobile_api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../domain/entities/auth_session.dart';
 
@@ -68,6 +69,8 @@ class LoginController extends ChangeNotifier {
       );
     } on PlatformException {
       return const LoginResult('Penyimpanan sesi tidak dapat diakses.');
+    } on ApiException catch (error) {
+      return LoginResult(error.message);
     } on StateError catch (error) {
       return LoginResult(error.message.toString());
     } finally {

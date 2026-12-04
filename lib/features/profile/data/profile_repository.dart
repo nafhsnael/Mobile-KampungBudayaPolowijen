@@ -13,14 +13,15 @@ class ProfileRepository {
 
   Future<AppUser> getProfile() async {
     final token = await _requireToken();
-    final data = await _apiClient.getData('profile', accessToken: token);
-    if (data['name'] is! String || data['email'] is! String) {
+    final data = await _apiClient.getData('users/profile', accessToken: token);
+    if (data['fullName'] is! String || data['email'] is! String) {
       throw StateError('Format profil dari API tidak sesuai.');
     }
     final user = AppUser(
-      name: data['name'] as String,
+      name: data['fullName'] as String,
       email: data['email'] as String,
-      avatarUrl: data['photo_url'] is String ? data['photo_url'] as String : null,
+      avatarUrl:
+          data['avatarUrl'] is String ? data['avatarUrl'] as String : null,
     );
     await SessionStorage.updateUserName(user.name);
     return user;
@@ -28,15 +29,12 @@ class ProfileRepository {
 
   Future<bool> updateUserName(String name) async {
     final token = await _requireToken();
-    final data = await _apiClient.patchData(
-      'profile',
-      body: {'name': name},
+    await _apiClient.putResult(
+      'users/profile',
+      body: {'fullName': name},
       accessToken: token,
     );
-    if (data['name'] is! String) {
-      throw StateError('Format respons pembaruan profil tidak sesuai.');
-    }
-    return SessionStorage.updateUserName(data['name'] as String);
+    return SessionStorage.updateUserName(name);
   }
 
   Future<void> changePassword({
@@ -44,15 +42,9 @@ class ProfileRepository {
     required String password,
     required String confirmation,
   }) async {
-    final token = await _requireToken();
-    await _apiClient.putResult(
-      'profile/password',
-      body: {
-        'currentPassword': currentPassword,
-        'password': password,
-        'passwordConfirmation': confirmation,
-      },
-      accessToken: token,
+    throw const ApiException(
+      'Perubahan password belum tersedia pada backend production.',
+      type: ApiErrorType.unsupported,
     );
   }
 

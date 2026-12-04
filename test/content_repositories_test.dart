@@ -9,10 +9,10 @@ import 'package:polowijen_mobile/features/package/data/package_repository.dart';
 import 'package:polowijen_mobile/features/umkm/data/umkm_repository.dart';
 
 void main() {
-  test('events are loaded from the mobile content API', () async {
+  test('events are loaded from the production public events API', () async {
     final client = MobileApiClient(
       client: MockClient((request) async {
-        expect(request.url.path, endsWith('/content/events'));
+        expect(request.url.path, endsWith('/api/events'));
         return http.Response(
           jsonEncode({
             'data': [
@@ -105,7 +105,8 @@ void main() {
     expect(schedules.single.imageAsset, 'https://example.com/schedule.jpg');
   });
 
-  test('UMKM product list reads all pages from the mobile API', () async {
+  test('UMKM product list reads all pages and production image fields',
+      () async {
     final requestedPages = <String>[];
     final client = MobileApiClient(
       client: MockClient((request) async {
@@ -120,7 +121,7 @@ void main() {
                 'description': 'Produk UMKM.',
                 'category': 'Kerajinan',
                 'price': page == '1' ? 35000 : 45000,
-                'cover_url': 'https://example.com/$page.jpg',
+                'imageUrl': 'https://example.com/$page.jpg',
                 'whatsapp_number': '628111111111',
               },
             ],
