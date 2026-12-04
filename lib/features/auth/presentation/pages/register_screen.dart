@@ -53,7 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     Navigator.pushNamedAndRemoveUntil(
       context,
-      AppRoutes.main,
+      AppRoutes.home,
       (_) => false,
       arguments: result.session?.name ?? userName,
     );

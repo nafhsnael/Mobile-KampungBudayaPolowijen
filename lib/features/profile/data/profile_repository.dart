@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/services/mobile_api_client.dart';
 import '../../../core/utils/session_storage.dart';
 import '../domain/entities/app_user.dart';
@@ -35,6 +37,32 @@ class ProfileRepository {
       accessToken: token,
     );
     return SessionStorage.updateUserName(name);
+  }
+
+  Future<String> uploadAvatar({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final token = await _requireToken();
+    final data = await _apiClient.postMultipart(
+      'users/me/avatar',
+      fieldName: 'avatar',
+      fileName: fileName,
+      contentType: contentType,
+      bytes: bytes,
+      accessToken: token,
+    );
+    final avatarUrl = data['avatarUrl'] ?? data['avatar_url'];
+    if (avatarUrl is! String || avatarUrl.isEmpty) {
+      throw StateError('URL foto profil dari API tidak sesuai.');
+    }
+    return avatarUrl;
+  }
+
+  Future<void> deleteAvatar() async {
+    final token = await _requireToken();
+    await _apiClient.deleteData('users/me/avatar', accessToken: token);
   }
 
   Future<void> changePassword({

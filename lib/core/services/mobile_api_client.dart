@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../config/api_config.dart';
 
@@ -35,6 +36,13 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class ApiListPage {
+  const ApiListPage({required this.items, required this.meta});
+
+  final List<Map<String, dynamic>> items;
+  final Map<String, dynamic> meta;
+}
+
 class MobileApiClient {
   MobileApiClient({http.Client? client}) : _client = client ?? http.Client();
 
@@ -50,6 +58,17 @@ class MobileApiClient {
   }) {
     return _requestData(
       'GET',
+      path,
+      accessToken: accessToken,
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteData(
+    String path, {
+    String? accessToken,
+  }) {
+    return _requestData(
+      'DELETE',
       path,
       accessToken: accessToken,
     );
@@ -107,6 +126,17 @@ class MobileApiClient {
     );
   }
 
+  Future<Object?> deleteResult(
+    String path, {
+    String? accessToken,
+  }) {
+    return _requestResult(
+      'DELETE',
+      path,
+      accessToken: accessToken,
+    );
+  }
+
   Future<Object?> putResult(
     String path, {
     Map<String, dynamic>? body,
@@ -118,6 +148,41 @@ class MobileApiClient {
       body: body,
       accessToken: accessToken,
     );
+  }
+
+  Future<Map<String, dynamic>> postMultipart(
+    String path, {
+    required String fieldName,
+    required String fileName,
+    required String contentType,
+    required Uint8List bytes,
+    String? accessToken,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _buildUri(path),
+    )
+      ..headers.addAll({
+        'Accept': 'application/json',
+        if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+      })
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: fileName,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
+    final envelope = await _sendRequest(request, 'POST');
+    final data = envelope['data'];
+    if (data is! Map) {
+      throw const ApiException(
+        'Format data dari API tidak sesuai.',
+        type: ApiErrorType.invalidResponse,
+      );
+    }
+    return Map<String, dynamic>.from(data);
   }
 
   // ==========================================
@@ -186,7 +251,6 @@ class MobileApiClient {
         type: ApiErrorType.invalidResponse,
       );
     }
-
     return data.map((item) {
       if (item is! Map) {
         throw const ApiException(
@@ -197,6 +261,44 @@ class MobileApiClient {
 
       return Map<String, dynamic>.from(item);
     }).toList();
+  }
+
+  Future<ApiListPage> getListPage(
+    String path, {
+    required int page,
+    required int perPage,
+    String? accessToken,
+  }) async {
+    final envelope = await _send(
+      'GET',
+      path,
+      accessToken: accessToken,
+      queryParameters: {
+        'page': '$page',
+        'per_page': '$perPage',
+      },
+    );
+    final data = envelope['data'];
+    final meta = envelope['meta'];
+    if (data is! List || meta is! Map) {
+      throw const ApiException(
+        'Format data pagination dari API tidak sesuai.',
+        type: ApiErrorType.invalidResponse,
+      );
+    }
+    final items = data.map((item) {
+      if (item is! Map) {
+        throw const ApiException(
+          'Format item dari API tidak sesuai.',
+          type: ApiErrorType.invalidResponse,
+        );
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList();
+    return ApiListPage(
+      items: items,
+      meta: Map<String, dynamic>.from(meta),
+    );
   }
 
   // ==========================================
@@ -274,12 +376,18 @@ class MobileApiClient {
       if (body != null) 'Content-Type': 'application/json',
       if (accessToken != null) 'Authorization': 'Bearer $accessToken',
     };
+    final request = http.Request(method, uri)..headers.addAll(headers);
+    if (body != null) request.body = jsonEncode(body);
+    return _sendRequest(request, method);
+  }
 
+  Future<Map<String, dynamic>> _sendRequest(
+    http.BaseRequest request,
+    String method,
+  ) async {
     late final http.Response response;
     try {
       response = await (() async {
-        final request = http.Request(method, uri)..headers.addAll(headers);
-        if (body != null) request.body = jsonEncode(body);
         final streamed = await _client.send(request);
         return http.Response.fromStream(streamed);
       })()

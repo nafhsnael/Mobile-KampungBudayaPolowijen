@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/config/routes.dart';
+import '../../../../core/services/mobile_api_client.dart';
 import '../../data/profile_repository.dart';
 import '../controller/profile_controller.dart';
 
@@ -31,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _currentPasswordController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmationController = TextEditingController();
+  final _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -82,6 +86,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _passwordController.clear();
       _confirmationController.clear();
     }
+  }
+
+  Future<void> _handleAvatarAction(String action) async {
+    if (action == 'remove') {
+      final shouldRemove = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Hapus foto profil?'),
+          content: const Text('Foto profil akan dihapus dari akun Anda.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+      if (shouldRemove != true || !mounted) return;
+      final result = await _controller.deleteAvatar();
+      if (mounted) _showMessage(result.message);
+      return;
+    }
+
+    try {
+      final image = await _imagePicker.pickImage(source: ImageSource.gallery);
+      if (image == null || !mounted) return;
+
+      final bytes = await image.readAsBytes();
+      if (bytes.length > 2 * 1024 * 1024) {
+        _showMessage('Ukuran foto profil maksimal 2 MB.');
+        return;
+      }
+
+      final contentType = _imageContentType(image);
+      if (!{'image/jpeg', 'image/png', 'image/webp'}.contains(contentType)) {
+        _showMessage('Foto profil hanya boleh JPEG, PNG, atau WEBP.');
+        return;
+      }
+
+      final result = await _controller.uploadAvatar(
+        bytes: bytes,
+        fileName: image.name,
+        contentType: contentType,
+      );
+      if (mounted) _showMessage(result.message);
+    } on PlatformException {
+      if (mounted) _showMessage('Galeri foto tidak dapat dibuka.');
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  String _imageContentType(XFile image) {
+    final mimeType = image.mimeType;
+    if (mimeType != null) return mimeType;
+    final name = image.name.toLowerCase();
+    if (name.endsWith('.png')) return 'image/png';
+    if (name.endsWith('.webp')) return 'image/webp';
+    if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+    return 'application/octet-stream';
   }
 
   Future<void> _logout() async {
@@ -151,7 +219,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return SingleChildScrollView(
       child: Column(
         children: [
-          const _ProfileHeader(),
+          _ProfileHeader(
+            avatarUrl: _controller.avatarUrl,
+            isLoading: _controller.isAvatarLoading,
+            onActionSelected: _handleAvatarAction,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 26, 28, 28),
             child: Column(
@@ -287,13 +359,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({this.showEditButton = true});
+  const _ProfileHeader({
+    this.showEditButton = true,
+    this.avatarUrl,
+    this.isLoading = false,
+    this.onActionSelected,
+  });
 
   static const _brown = Color(0xFF4B291F);
   static const _cream = Color(0xFFFFF8EA);
   static const _gold = Color(0xFFC4933F);
 
   final bool showEditButton;
+  final String? avatarUrl;
+  final bool isLoading;
+  final ValueChanged<String>? onActionSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -317,10 +397,26 @@ class _ProfileHeader extends StatelessWidget {
                 color: _cream,
                 shape: BoxShape.circle,
               ),
-              child: const CircleAvatar(
+              child: CircleAvatar(
                 radius: 49,
                 backgroundColor: Color(0xFF8A6653),
-                child: Icon(Icons.person, size: 54, color: _cream),
+                child: isLoading
+                    ? const CircularProgressIndicator(color: _cream)
+                    : avatarUrl == null
+                        ? const Icon(Icons.person, size: 54, color: _cream)
+                        : ClipOval(
+                            child: Image.network(
+                              avatarUrl!,
+                              width: 98,
+                              height: 98,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.person,
+                                size: 54,
+                                color: _cream,
+                              ),
+                            ),
+                          ),
               ),
             ),
           ),
@@ -334,9 +430,28 @@ class _ProfileHeader extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: _gold, width: 1.5),
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.all(5),
-                  child: Icon(Icons.edit, size: 13, color: _brown),
+                child: PopupMenuButton<String>(
+                  tooltip: 'Ubah foto profil',
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 40, minHeight: 40),
+                  onSelected: onActionSelected,
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'choose',
+                      child: Text(
+                          avatarUrl == null ? 'Tambah foto' : 'Ganti foto'),
+                    ),
+                    if (avatarUrl != null)
+                      const PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Hapus foto'),
+                      ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.all(5),
+                    child: Icon(Icons.edit, size: 13, color: _brown),
+                  ),
                 ),
               ),
             ),

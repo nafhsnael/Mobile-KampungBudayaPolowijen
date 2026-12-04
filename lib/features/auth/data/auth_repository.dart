@@ -24,10 +24,15 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    throw const ApiException(
-      'Pendaftaran akun belum tersedia pada backend production.',
-      type: ApiErrorType.unsupported,
+    final data = await _apiClient.postData(
+      'auth/register',
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+      },
     );
+    return _saveSession(data);
   }
 
   Future<AuthSession?> _saveSession(Map<String, dynamic> data) async {

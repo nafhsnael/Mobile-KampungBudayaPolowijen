@@ -47,13 +47,53 @@ void main() {
     expect(await SessionStorage.getEmail(), 'visitor@example.test');
   });
 
-  test('registration reports that the production API does not provide it',
+  test('registration sends account fields and persists the returned session',
       () async {
-    var requestCount = 0;
     final apiClient = MobileApiClient(
       client: MockClient((request) async {
-        requestCount++;
-        fail('Registration must not call an endpoint absent from production.');
+        expect(request.url.path, endsWith('/auth/register'));
+        expect(jsonDecode(request.body), {
+          'name': 'Visitor',
+          'email': 'visitor@example.test',
+          'password': 'secret123',
+        });
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'user': {
+                'fullName': 'Visitor',
+                'email': 'visitor@example.test',
+              },
+              'accessToken': 'registered-token',
+            },
+          }),
+          201,
+        );
+      }),
+    );
+
+    final session = await AuthRepository(apiClient: apiClient).register(
+      name: 'Visitor',
+      email: 'visitor@example.test',
+      password: 'secret123',
+    );
+
+    expect(session?.name, 'Visitor');
+    expect(session?.token, 'registered-token');
+    expect(await SessionStorage.getAccessToken(), 'registered-token');
+    expect(await SessionStorage.getEmail(), 'visitor@example.test');
+  });
+
+  test('registration surfaces duplicate email errors from the API', () async {
+    final apiClient = MobileApiClient(
+      client: MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'Email sudah terdaftar',
+          }),
+          409,
+        );
       }),
     );
 
@@ -63,9 +103,13 @@ void main() {
         email: 'visitor@example.test',
         password: 'secret123',
       ),
-      throwsA(isA<ApiException>()),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          contains('Email sudah terdaftar'),
+        ),
+      ),
     );
-
-    expect(requestCount, 0);
   });
 }

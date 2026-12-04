@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/routes.dart';
+import '../../../../core/utils/session_storage.dart';
 import '../../../event/data/event_repository.dart';
-import '../../domain/entities/visitor_review.dart';
+import '../../data/review_repository.dart';
 import '../controller/home_controller.dart';
+import 'reviews_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -12,6 +15,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenExplore,
     this.onOpenEvent,
     this.eventRepository,
+    this.reviewRepository,
     super.key,
   });
 
@@ -21,6 +25,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenExplore;
   final ValueChanged<String>? onOpenEvent;
   final EventRepository? eventRepository;
+  final ReviewRepository? reviewRepository;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -77,178 +82,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showRatingDialog() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('API ulasan belum tersedia.')),
-    );
+    final token = await SessionStorage.getAccessToken();
+    if (!mounted) return;
+    if (token == null || token.isEmpty) {
+      Navigator.pushNamed(context, AppRoutes.login);
+      return;
+    }
+    _openReviews(openComposer: true);
   }
 
   void _showReviews() {
-    final reviews = _controller.reviews;
-    final averageRating = _controller.averageRating;
-
     showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        final availableHeight = MediaQuery.sizeOf(dialogContext).height * 0.8;
-
-        return Dialog(
-          backgroundColor: _cream,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 620,
-              maxHeight: availableHeight,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 14, 14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'SUARA PENGUNJUNG',
-                                style: TextStyle(
-                                  color: _terracotta,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.8,
-                                ),
-                              ),
-                              const SizedBox(height: 7),
-                              const Text(
-                                'Ulasan pengunjung',
-                                style: TextStyle(
-                                  color: Color(0xFF302F2B),
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                '${averageRating.toStringAsFixed(1)} / 5 '
-                                'dari ${reviews.length} ulasan',
-                                style: const TextStyle(
-                                  color: _brown,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Tutup',
-                          onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: Color(0xFFE8DDD0)),
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: reviews.isEmpty
-                        ? const Text(
-                            'Belum ada ulasan pengunjung.',
-                            style: TextStyle(color: _brown),
-                          )
-                        : LayoutBuilder(
-                            builder: (context, constraints) {
-                              final columnCount =
-                                  constraints.maxWidth > 500 ? 2 : 1;
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: reviews.length,
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columnCount,
-                                  mainAxisExtent: 132,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                ),
-                                itemBuilder: (context, index) =>
-                                    _buildVisitorReviewCard(reviews[index]),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => ReviewsDialog(
+        repository: widget.reviewRepository,
+        onOpenLogin: () => Navigator.pushNamed(context, AppRoutes.login),
+      ),
     );
   }
 
-  Widget _buildVisitorReviewCard(VisitorReview review) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE8DDD0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  review.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF302F2B),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(
-                  review.rating,
-                  (_) => const Icon(Icons.star, color: _gold, size: 13),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            review.formattedDate,
-            style: const TextStyle(color: _brown, fontSize: 9),
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: Text(
-              review.comment,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _brown,
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
+  void _openReviews({bool openComposer = false}) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => ReviewsDialog(
+        repository: widget.reviewRepository,
+        openComposer: openComposer,
+        onOpenLogin: () => Navigator.pushNamed(context, AppRoutes.login),
       ),
     );
   }

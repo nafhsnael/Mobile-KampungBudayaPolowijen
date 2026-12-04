@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/home_repository.dart';
 import '../../domain/entities/home_banner.dart';
-import '../../domain/entities/visitor_review.dart';
 import '../../../event/data/event_repository.dart';
 import '../../../event/domain/entities/cultural_event.dart';
 
@@ -11,7 +10,6 @@ class HomeController extends ChangeNotifier {
       : _repository = repository ?? HomeRepository(),
         _eventRepository = eventRepository ?? EventRepository() {
     banners = _repository.getBanners();
-    reviews = _repository.getReviews();
     loadNearestEvent();
   }
 
@@ -25,7 +23,6 @@ class HomeController extends ChangeNotifier {
   bool _disposed = false;
 
   late final List<HomeBanner> banners;
-  late List<VisitorReview> reviews;
   CulturalEvent? nearestEvent;
   bool isEventLoading = true;
   String? eventError;
@@ -58,16 +55,6 @@ class HomeController extends ChangeNotifier {
   void setBannerIndex(int index) {
     bannerIndex = index;
     _notify();
-  }
-
-  // ---- ulasan ----
-
-  int get reviewCount => reviews.length;
-
-  double get averageRating {
-    if (reviews.isEmpty) return 0;
-    final total = reviews.fold<double>(0, (sum, r) => sum + r.rating);
-    return total / reviews.length;
   }
 
   // ---- pencarian ----

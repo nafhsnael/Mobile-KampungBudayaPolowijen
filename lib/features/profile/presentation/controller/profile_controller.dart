@@ -25,6 +25,8 @@ class ProfileController extends ChangeNotifier {
   /// Nama dari sesi (null kalau belum login / tidak ada).
   String? userName;
   String? userEmail;
+  String? avatarUrl;
+  bool isAvatarLoading = false;
 
   /// Return pesan error kalau gagal, null kalau berhasil.
   Future<String?> loadSession({String? initialUserName}) async {
@@ -34,6 +36,7 @@ class ProfileController extends ChangeNotifier {
       if (!loggedIn) {
         userName = null;
         userEmail = null;
+        avatarUrl = null;
         _notify();
         return null;
       }
@@ -41,14 +44,17 @@ class ProfileController extends ChangeNotifier {
         final profile = await _repository.getProfile();
         userName = profile.name;
         userEmail = profile.email;
+        avatarUrl = profile.avatarUrl;
       } on StateError catch (error) {
         userName = initialUserName;
         userEmail = null;
+        avatarUrl = null;
         _notify();
         return error.message.toString();
       } on ApiException catch (error) {
         userName = initialUserName;
         userEmail = null;
+        avatarUrl = null;
         _notify();
         return error.message;
       }
@@ -58,6 +64,63 @@ class ProfileController extends ChangeNotifier {
       isLoggedIn = false;
       _notify();
       return 'Status login tidak dapat diperiksa.';
+    }
+  }
+
+  Future<ProfileActionResult> uploadAvatar({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    if (isAvatarLoading) {
+      return const ProfileActionResult('Upload foto sedang berlangsung.');
+    }
+    isAvatarLoading = true;
+    _notify();
+    try {
+      avatarUrl = await _repository.uploadAvatar(
+        bytes: bytes,
+        fileName: fileName,
+        contentType: contentType,
+      );
+      _notify();
+      return const ProfileActionResult(
+        'Foto profil berhasil diperbarui.',
+        success: true,
+      );
+    } on PlatformException {
+      return const ProfileActionResult('Penyimpanan foto tidak dapat diakses.');
+    } on StateError catch (error) {
+      return ProfileActionResult(error.message.toString());
+    } on ApiException catch (error) {
+      return ProfileActionResult(error.message);
+    } finally {
+      isAvatarLoading = false;
+      _notify();
+    }
+  }
+
+  Future<ProfileActionResult> deleteAvatar() async {
+    if (isAvatarLoading) {
+      return const ProfileActionResult('Upload foto sedang berlangsung.');
+    }
+    isAvatarLoading = true;
+    _notify();
+    try {
+      await _repository.deleteAvatar();
+      avatarUrl = null;
+      _notify();
+      return const ProfileActionResult('Foto profil berhasil dihapus.',
+          success: true);
+    } on PlatformException {
+      return const ProfileActionResult('Penyimpanan foto tidak dapat diakses.');
+    } on StateError catch (error) {
+      return ProfileActionResult(error.message.toString());
+    } on ApiException catch (error) {
+      return ProfileActionResult(error.message);
+    } finally {
+      isAvatarLoading = false;
+      _notify();
     }
   }
 

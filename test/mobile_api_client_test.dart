@@ -36,6 +36,41 @@ void main() {
     );
   });
 
+  test('paged list sends page parameters and parses items and metadata',
+      () async {
+    final client = MobileApiClient(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/reviews');
+        expect(request.url.queryParameters, {'page': '2', 'per_page': '10'});
+        expect(request.headers['authorization'], 'Bearer session-token');
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': [
+              {'id': 'review-1'},
+            ],
+            'meta': {'hasMore': true},
+          }),
+          200,
+        );
+      }),
+    );
+
+    final page = await client.getListPage(
+      'reviews',
+      page: 2,
+      perPage: 10,
+      accessToken: 'session-token',
+    );
+
+    expect(page.items, [
+      {'id': 'review-1'},
+    ]);
+    expect(page.meta['hasMore'], isTrue);
+    client.dispose();
+  });
+
   test('maps unauthorized responses to a typed API error', () async {
     final client = MobileApiClient(
       client: MockClient((_) async {
