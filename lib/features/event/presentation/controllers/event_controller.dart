@@ -14,6 +14,7 @@ class EventController extends ChangeNotifier {
   List<CulturalEvent> events = [];
   CulturalEvent? selectedEvent;
   String? _selectedName;
+  String? _selectedId;
   bool isLoading = true;
   String? errorMessage;
 
@@ -34,6 +35,8 @@ class EventController extends ChangeNotifier {
                   : event?.name == current.name,
               orElse: () => null,
             );
+      } else if (_selectedId != null) {
+        selectById(_selectedId);
       } else if (_selectedName != null) {
         selectByName(_selectedName);
       }
@@ -53,7 +56,21 @@ class EventController extends ChangeNotifier {
   void close() {
     selectedEvent = null;
     _selectedName = null;
+    _selectedId = null;
     notifyListeners();
+  }
+
+  void selectById(String? id) {
+    if (id == null) return;
+    _selectedId = id;
+    _selectedName = null;
+    selectedEvent = null;
+    for (final event in events) {
+      if (event.id == id) {
+        selectedEvent = event;
+        return;
+      }
+    }
   }
 
   /// Dipanggil dari initState/didUpdateWidget, jadi sengaja tanpa
@@ -61,6 +78,8 @@ class EventController extends ChangeNotifier {
   void selectByName(String? name) {
     if (name == null) return;
     _selectedName = name;
+    _selectedId = null;
+    selectedEvent = null;
     for (final event in events) {
       if (event.name == name) {
         selectedEvent = event;

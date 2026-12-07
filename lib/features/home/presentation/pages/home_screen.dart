@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/routes.dart';
 import '../../../../core/utils/session_storage.dart';
 import '../../../event/data/event_repository.dart';
+import '../../../event/domain/entities/cultural_event.dart';
 import '../../data/review_repository.dart';
 import '../controller/home_controller.dart';
 import 'reviews_dialog.dart';
@@ -14,8 +17,10 @@ class HomeScreen extends StatefulWidget {
     this.onOpenArticle,
     this.onOpenExplore,
     this.onOpenEvent,
+    this.onOpenEventById,
     this.eventRepository,
     this.reviewRepository,
+    this.refreshToken = 0,
     super.key,
   });
 
@@ -24,8 +29,10 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenArticle;
   final VoidCallback? onOpenExplore;
   final ValueChanged<String>? onOpenEvent;
+  final ValueChanged<String>? onOpenEventById;
   final EventRepository? eventRepository;
   final ReviewRepository? reviewRepository;
+  final int refreshToken;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -47,7 +54,31 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      unawaited(_controller.loadEvents());
+    }
+  }
+
   void _navigateToTab(int index) => widget.onNavigateToTab?.call(index);
+
+  void _openEvent(CulturalEvent event) {
+    final eventId = event.id;
+    final onOpenEventById = widget.onOpenEventById;
+    if (eventId != null && eventId.isNotEmpty && onOpenEventById != null) {
+      onOpenEventById(eventId);
+      return;
+    }
+
+    final onOpenEvent = widget.onOpenEvent;
+    if (onOpenEvent == null) {
+      _navigateToTab(3);
+    } else {
+      onOpenEvent(event.name);
+    }
+  }
 
   void _showSearch() {
     showDialog<void>(
@@ -124,47 +155,50 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: _cream,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 14),
-            _buildBanner(),
-            const SizedBox(height: 16),
-            _buildReviewPanel(),
-            const SizedBox(height: 14),
-            Text(
-              'Kegiatan terdekat',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: _brown,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () {
-                final event = _controller.nearestEvent;
-                if (event == null) {
-                  _navigateToTab(3);
-                } else {
-                  widget.onOpenEvent?.call(event.name);
-                }
-              },
-              child: _buildEventCard(),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              'Jelajahi Polowijen',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: _brown,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 10),
-            _buildArticleCard(),
-          ],
+        child: RefreshIndicator(
+          onRefresh: _controller.loadEvents,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 14),
+              _buildExploreBanner(),
+              const SizedBox(height: 16),
+              _buildReviewPanel(),
+              const SizedBox(height: 14),
+              Text(
+                'Kegiatan terdekat',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: _brown,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () {
+                  final event = _controller.nearestEvent;
+                  if (event == null) {
+                    _navigateToTab(3);
+                  } else {
+                    _openEvent(event);
+                  }
+                },
+                child: _buildEventCard(),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                'Jelajahi Polowijen',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: _brown,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              _buildArticleCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -234,91 +268,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBanner() {
-    final banners = _controller.banners;
-    final bannerIndex = _controller.bannerIndex;
-    if (banners.isEmpty) {
-      return Container(
-        height: 176,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _brown,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: const Text(
-          'Belum ada cerita tersedia.',
-          style: TextStyle(color: _cream),
-        ),
-      );
-    }
-
+  Widget _buildExploreBanner() {
     return SizedBox(
       height: 176,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            PageView.builder(
-              itemCount: banners.length,
-              onPageChanged: _controller.setBannerIndex,
-              itemBuilder: (context, index) => Image.asset(
-                banners[index].image,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: _brown,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.theater_comedy,
-                    color: _gold,
-                    size: 54,
-                  ),
+        child: Material(
+          color: _brown,
+          child: InkWell(
+            onTap: widget.onOpenExplore ?? () => _navigateToTab(3),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  'assets/images/festivalkampung.jpeg',
+                  fit: BoxFit.cover,
                 ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0x99000000)],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 10,
-              bottom: 10,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _brown,
-                  foregroundColor: _gold,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  minimumSize: const Size(0, 40),
-                ),
-                onPressed: widget.onOpenExplore ?? () => _navigateToTab(3),
-                child: Text(banners[bannerIndex].label),
-              ),
-            ),
-            Positioned(
-              right: 14,
-              bottom: 22,
-              child: Row(
-                children: List.generate(
-                  banners.length,
-                  (index) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.only(left: 5),
-                    width: index == bannerIndex ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: index == bannerIndex ? _gold : Colors.white70,
-                      borderRadius: BorderRadius.circular(8),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xB34B291F)],
                     ),
                   ),
                 ),
-              ),
+                Positioned(
+                  left: 12,
+                  bottom: 12,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _brown,
+                      foregroundColor: _gold,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      minimumSize: const Size(0, 40),
+                    ),
+                    onPressed: widget.onOpenExplore ?? () => _navigateToTab(3),
+                    child: const Text('Jelajahi Sekarang'),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -496,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       : event.description,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Color(0xFFD9C9C0),
                     fontSize: 9,
                     height: 1.3,
@@ -515,14 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    onPressed: () {
-                      final onOpenEvent = widget.onOpenEvent;
-                      if (onOpenEvent == null) {
-                        _navigateToTab(3);
-                      } else {
-                        onOpenEvent(event.name);
-                      }
-                    },
+                    onPressed: () => _openEvent(event),
                     icon: const Text('Ikuti Acara'),
                     label: const Icon(Icons.chevron_right, size: 17),
                     iconAlignment: IconAlignment.start,

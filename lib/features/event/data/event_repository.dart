@@ -20,6 +20,7 @@ class EventRepository {
       }
       return CulturalEvent(
         id: row['id']?.toString(),
+        iconKey: row['iconKey']?.toString() ?? 'event',
         name: name,
         subtitle: description.isEmpty ? name : description,
         shortDescription: description.isEmpty ? name : description,

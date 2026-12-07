@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/utils/url_helper.dart';
 import '../../data/umkm_repository.dart';
@@ -129,14 +128,6 @@ class _UmkmScreenState extends State<UmkmScreen> {
               ),
               const SizedBox(height: 6),
               Text(product.description),
-              const SizedBox(height: 8),
-              Text(
-                _formatPrice(product.price),
-                style: const TextStyle(
-                  color: _brown,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () async {
@@ -593,14 +584,6 @@ class _FeaturedProductCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      _formatPrice(product.price),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                     const SizedBox(height: 4),
                     SizedBox(
                       height: 28,
@@ -702,14 +685,6 @@ class _CatalogProductCard extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            Text(
-              _formatPrice(product.price),
-              style: const TextStyle(
-                color: _UmkmScreenState._mutedRed,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
             const SizedBox(height: 5),
             SizedBox(
               width: double.infinity,
@@ -1076,26 +1051,10 @@ class _WishlistProductCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Text(
-                _formatPrice(product.price),
-                style: const TextStyle(
-                  color: _UmkmScreenState._mutedRed,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-String _formatPrice(int value) {
-  return NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp',
-    decimalDigits: 0,
-  ).format(value);
 }

@@ -21,6 +21,9 @@ void main() {
       MaterialApp(home: UmkmScreen(repository: FixtureUmkmRepository())),
     );
     await tester.pumpAndSettle();
+
+    expect(find.textContaining('Rp'), findsNothing);
+
     await tester.tap(find.byTooltip('Buka wishlist'));
     await tester.pumpAndSettle();
 

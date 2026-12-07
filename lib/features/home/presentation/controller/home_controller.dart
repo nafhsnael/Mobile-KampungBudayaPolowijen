@@ -1,16 +1,12 @@
 import 'package:flutter/foundation.dart';
 
-import '../../data/home_repository.dart';
-import '../../domain/entities/home_banner.dart';
 import '../../../event/data/event_repository.dart';
 import '../../../event/domain/entities/cultural_event.dart';
 
 class HomeController extends ChangeNotifier {
-  HomeController({HomeRepository? repository, EventRepository? eventRepository})
-      : _repository = repository ?? HomeRepository(),
-        _eventRepository = eventRepository ?? EventRepository() {
-    banners = _repository.getBanners();
-    loadNearestEvent();
+  HomeController({EventRepository? eventRepository})
+      : _eventRepository = eventRepository ?? EventRepository() {
+    loadEvents();
   }
 
   // Indeks tab di bottom navigation (sama dengan di dashboard).
@@ -18,25 +14,24 @@ class HomeController extends ChangeNotifier {
   static const packageTab = 2;
   static const eventTab = 3;
 
-  final HomeRepository _repository;
   final EventRepository _eventRepository;
   bool _disposed = false;
 
-  late final List<HomeBanner> banners;
   CulturalEvent? nearestEvent;
   bool isEventLoading = true;
   String? eventError;
-  int bannerIndex = 0;
 
-  Future<void> loadNearestEvent() async {
+  Future<void> loadEvents() async {
     isEventLoading = true;
     eventError = null;
+    nearestEvent = null;
     _notify();
     try {
       final events = await _eventRepository.getEvents();
       final today = DateTime.now();
       final upcoming = events
-          .where((event) => !event.date.isBefore(DateTime(today.year, today.month, today.day)))
+          .where((event) => !event.date
+              .isBefore(DateTime(today.year, today.month, today.day)))
           .toList()
         ..sort((first, second) => first.date.compareTo(second.date));
       nearestEvent = upcoming.isEmpty ? null : upcoming.first;
@@ -48,13 +43,6 @@ class HomeController extends ChangeNotifier {
       isEventLoading = false;
       _notify();
     }
-  }
-
-  // ---- banner ----
-
-  void setBannerIndex(int index) {
-    bannerIndex = index;
-    _notify();
   }
 
   // ---- pencarian ----

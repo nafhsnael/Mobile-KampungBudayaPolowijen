@@ -55,6 +55,11 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
     _controller.openEvent(name);
   }
 
+  void _openEventById(String id) {
+    _refreshTokens[3]++;
+    _controller.openEventById(id);
+  }
+
   static const _destinations = [
     _TabDestination(
         label: 'Home', icon: Icons.home_outlined, selectedIcon: Icons.home),
@@ -106,7 +111,9 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
         onOpenArticle: _controller.openArticle,
         onOpenExplore: _controller.openExplore,
         onOpenEvent: _openEvent,
+        onOpenEventById: _openEventById,
         eventRepository: widget.eventRepository,
+        refreshToken: _refreshTokens[0],
       ),
       UmkmScreen(
         repository: widget.umkmRepository,
@@ -119,6 +126,7 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
       EventScreen(
         onOpenProfile: _controller.openProfile,
         openEventName: _controller.openEventName,
+        openEventId: _controller.openEventId,
         repository: widget.eventRepository,
         refreshToken: _refreshTokens[3],
       ),
@@ -136,6 +144,8 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
               ? ExploreScreen(
                   onBack: _controller.closeExplore,
                   onOpenEvent: _openEvent,
+                  onOpenEventById: _openEventById,
+                  repository: widget.eventRepository,
                 )
               : IndexedStack(
                   index: _controller.selectedIndex,

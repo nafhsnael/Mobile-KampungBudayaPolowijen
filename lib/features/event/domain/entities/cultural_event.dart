@@ -1,6 +1,7 @@
 class CulturalEvent {
   const CulturalEvent({
     this.id,
+    this.iconKey = 'event',
     required this.name,
     required this.subtitle,
     required this.shortDescription,
@@ -14,6 +15,7 @@ class CulturalEvent {
   });
 
   final String? id;
+  final String iconKey;
   final String name;
   final String subtitle;
   final String shortDescription;

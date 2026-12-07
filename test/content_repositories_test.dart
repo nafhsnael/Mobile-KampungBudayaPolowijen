@@ -19,6 +19,7 @@ void main() {
               {
                 'id': 'event-1',
                 'name': 'Festival Budaya',
+                'iconKey': 'dance',
                 'description': 'Kegiatan budaya Polowijen.',
                 'eventDate': '2026-12-10',
                 'capacity': '75 Orang',
@@ -36,6 +37,7 @@ void main() {
 
     expect(events, hasLength(1));
     expect(events.single.name, 'Festival Budaya');
+    expect(events.single.iconKey, 'dance');
     expect(events.single.date, DateTime(2026, 12, 10));
     expect(events.single.quota, 75);
     expect(events.single.price, 50000);

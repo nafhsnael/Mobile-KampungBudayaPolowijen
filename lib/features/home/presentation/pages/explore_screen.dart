@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/entities/explore_category.dart';
-import '../controller/explore_controller.dart';
+import '../../../event/data/event_repository.dart';
+import '../../../event/domain/entities/cultural_event.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
     required this.onBack,
     required this.onOpenEvent,
+    this.onOpenEventById,
+    this.repository,
     super.key,
   });
 
   final VoidCallback onBack;
   final ValueChanged<String> onOpenEvent;
+  final ValueChanged<String>? onOpenEventById;
+  final EventRepository? repository;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -21,17 +25,65 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static const _brown = Color(0xFF4B291F);
   static const _gold = Color(0xFFC99B45);
   static const _cream = Color(0xFFFFF7EA);
-  static const _sand = Color(0xFFF3E5CC);
+  static const _sand = Color(0xFFEFE6D5);
 
-  final _controller = ExploreController();
+  late final EventRepository _repository =
+      widget.repository ?? EventRepository();
+  List<CulturalEvent> _events = [];
+  CulturalEvent? _selectedEvent;
+  String _query = '';
+  String? _error;
+  bool _isLoading = true;
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  List<CulturalEvent> get _filteredEvents {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return _events;
+    return _events
+        .where(
+          (event) =>
+              event.name.toLowerCase().contains(query) ||
+              event.description.toLowerCase().contains(query),
+        )
+        .toList();
   }
 
-  /// Kunci ikon dari data -> ikon di layar.
+  @override
+  void initState() {
+    super.initState();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final events = await _repository.getEvents();
+      if (!mounted) return;
+      setState(() {
+        _events = events;
+        if (_selectedEvent != null) {
+          _selectedEvent = events.cast<CulturalEvent?>().firstWhere(
+                (event) => _selectedEvent!.id != null
+                    ? event?.id == _selectedEvent!.id
+                    : event?.name == _selectedEvent!.name,
+                orElse: () => null,
+              );
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString().replaceFirst('Bad state: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   IconData _iconFor(String key) {
     switch (key) {
       case 'theater':
@@ -43,7 +95,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       case 'community':
         return Icons.groups;
       default:
-        return Icons.explore_outlined;
+        return Icons.event;
     }
   }
 
@@ -51,12 +103,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final query = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cari budaya'),
+        title: const Text('Cari kegiatan'),
         content: TextField(
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: 'Topeng, tari, batik...',
+            hintText: 'Nama atau deskripsi kegiatan',
             prefixIcon: Icon(Icons.search),
           ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
@@ -71,39 +123,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
 
     if (query == null || !mounted) return;
-    if (!_controller.searchCategory(query)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kategori budaya tidak ditemukan.')),
-      );
-    }
+    setState(() {
+      _query = query;
+      _selectedEvent = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final category = _controller.selectedCategory;
-        return Scaffold(
-          backgroundColor: _cream,
-          body: SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(category),
-                Expanded(
-                  child: category == null
-                      ? _buildCategoryList()
-                      : _buildCategoryDetail(category),
-                ),
-              ],
+    final selectedEvent = _selectedEvent;
+    return Scaffold(
+      backgroundColor: _cream,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(selectedEvent),
+            Expanded(
+              child: selectedEvent == null
+                  ? _buildEventGrid()
+                  : _buildEventDetail(selectedEvent),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildHeader(ExploreCategory? category) {
+  Widget _buildHeader(CulturalEvent? event) {
     return Container(
       height: 72,
       padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -117,9 +163,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
             color: _cream,
             shape: const CircleBorder(),
             child: IconButton(
-              tooltip: category == null ? 'Kembali ke Home' : 'Kembali',
-              onPressed:
-                  category == null ? widget.onBack : _controller.clearSelection,
+              tooltip: event == null ? 'Kembali ke Home' : 'Kembali ke Jelajah',
+              onPressed: event == null
+                  ? widget.onBack
+                  : () => setState(() {
+                        _selectedEvent = null;
+                      }),
               icon: const Icon(Icons.arrow_back, color: _brown, size: 20),
             ),
           ),
@@ -130,7 +179,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  category == null ? 'Jelajahi Polowijen' : category.title,
+                  event?.name ?? 'Jelajahi Polowijen',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -142,9 +191,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  category == null
+                  event == null
                       ? 'Temukan pesona budaya lokal Malang'
-                      : category.subtitle,
+                      : 'Informasi kegiatan budaya',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: _cream, fontSize: 9),
@@ -156,7 +205,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             color: _gold,
             shape: const CircleBorder(),
             child: IconButton(
-              tooltip: 'Cari budaya',
+              tooltip: 'Cari kegiatan',
               onPressed: _showSearch,
               icon: const Icon(Icons.search, color: _brown, size: 21),
             ),
@@ -166,117 +215,176 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildCategoryList() {
-    final categories = _controller.categories;
-    if (categories.isEmpty) {
+  Widget _buildEventGrid() {
+    if (_isLoading && _events.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _events.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Gagal memuat kegiatan: $_error',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _brown),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _loadEvents,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_events.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Belum ada data budaya tersedia.',
+            'Belum ada cerita tersedia.',
             textAlign: TextAlign.center,
             style: TextStyle(color: _brown),
           ),
         ),
       );
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 128,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset('assets/images/taritopeng.png', fit: BoxFit.cover),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [Color(0xCC4B291F), Colors.transparent],
-                    ),
-                  ),
+
+    final events = _filteredEvents;
+    return RefreshIndicator(
+      onRefresh: _loadEvents,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+        children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Pembaruan kegiatan gagal: $_error',
+                  style: const TextStyle(color: Colors.red, fontSize: 11),
                 ),
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      width: 210,
-                      child: Text(
-                        'Cerita budaya hidup di setiap langkah.',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            ),
+          _buildHero(_events.first),
+          const SizedBox(height: 20),
+          const Text(
+            'Mau menjelajahi apa?',
+            style: TextStyle(
+              color: _brown,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Mau menjelajahi apa?',
-          style: TextStyle(
-            color: _brown,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.08,
-          ),
-          itemBuilder: (context, index) => _buildCategoryCard(categories[index]),
-        ),
-      ],
+          const SizedBox(height: 10),
+          if (events.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'Tidak ada kegiatan yang cocok dengan pencarian.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _brown, fontSize: 12),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: events.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.08,
+              ),
+              itemBuilder: (context, index) => _buildEventCard(events[index]),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _buildCategoryCard(ExploreCategory category) {
+  Widget _buildHero(CulturalEvent event) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 150,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _eventImage(event, fit: BoxFit.cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0x994B291F), Colors.transparent],
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 210,
+                  child: Text(
+                    'Cerita budaya hidup di setiap langkah.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEventCard(CulturalEvent event) {
     return Material(
       color: _sand,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: ValueKey('explore-category-${category.title}'),
-        onTap: () => _controller.select(category),
+        key: ValueKey('explore-event-card-${event.id ?? event.name}'),
+        onTap: () => setState(() => _selectedEvent = event),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Image.asset(category.image, fit: BoxFit.cover),
-            ),
+            Expanded(child: _eventImage(event, fit: BoxFit.cover)),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Row(
                 children: [
-                  Icon(_iconFor(category.iconKey), color: _brown, size: 17),
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: _brown,
+                    child:
+                        Icon(_iconFor(event.iconKey), color: _cream, size: 15),
+                  ),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      category.title,
-                      maxLines: 1,
+                      event.name,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: _brown,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
+                        height: 1.2,
                       ),
                     ),
                   ),
@@ -290,300 +398,166 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildCategoryDetail(ExploreCategory category) {
+  Widget _buildEventDetail(CulturalEvent event) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: SizedBox(
-            height: 126,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(category.image, fit: BoxFit.cover),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0x99000000)],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 10,
-                  bottom: 9,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _brown.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(_iconFor(category.iconKey), color: _gold, size: 14),
-                        const SizedBox(width: 5),
-                        Text(
-                          category.title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            height: 190,
+            child: _eventImage(event, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: _brown,
+              child: Icon(_iconFor(event.iconKey), color: _cream, size: 17),
             ),
-          ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                event.name,
+                style: const TextStyle(
+                  color: _brown,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Text(
-          category.detailTitle,
-          style: const TextStyle(
-            color: _brown,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          category.description,
+          event.description.isEmpty
+              ? 'Deskripsi kegiatan belum tersedia.'
+              : event.description,
           style: const TextStyle(
             color: Color(0xFF75665B),
-            fontSize: 10,
+            fontSize: 12,
             height: 1.45,
           ),
         ),
-        const SizedBox(height: 11),
-        _buildFacts(category),
-        const SizedBox(height: 10),
-        const Text(
-          'Galeri',
-          style: TextStyle(
-            color: _brown,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          decoration: BoxDecoration(
+            color: _sand,
+            borderRadius: BorderRadius.circular(12),
           ),
-        ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 72,
           child: Row(
             children: [
-              for (var index = 0; index < category.gallery.length; index++) ...[
-                if (index > 0) const SizedBox(width: 7),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Image.asset(
-                      category.gallery[index],
-                      height: 72,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+              Expanded(
+                child: _buildEventFact(
+                  Icons.calendar_today,
+                  'Tanggal',
+                  event.formattedDate,
                 ),
-              ],
+              ),
+              Container(
+                width: 1,
+                height: 44,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: const Color(0xFFE2D1B5),
+              ),
+              Expanded(
+                child: _buildEventFact(
+                  Icons.people_outline,
+                  'Kuota',
+                  event.quota?.toString() ?? 'Belum ditentukan',
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        _buildActivity(category),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () {
+              final eventId = event.id;
+              if (eventId != null &&
+                  eventId.isNotEmpty &&
+                  widget.onOpenEventById != null) {
+                widget.onOpenEventById!(eventId);
+              } else {
+                widget.onOpenEvent(event.name);
+              }
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: _brown,
+              foregroundColor: _cream,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('Lihat detail event'),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildFacts(ExploreCategory category) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-      decoration: BoxDecoration(
-        color: _sand,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          for (var index = 0; index < category.facts.length; index++) ...[
-            if (index > 0)
-              Container(
-                width: 1,
-                height: 48,
-                margin: const EdgeInsets.symmetric(horizontal: 7),
-                color: const Color(0xFFE2D1B5),
-              ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        index == 0
-                            ? _iconFor(category.iconKey)
-                            : index == 1
-                                ? Icons.auto_awesome
-                                : Icons.place,
-                        color: _brown,
-                        size: 14,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          category.facts[index].label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _brown,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    category.facts[index].value,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF75665B),
-                      fontSize: 7,
-                      height: 1.25,
-                    ),
-                  ),
-                ],
+  Widget _buildEventFact(IconData icon, String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: _brown, size: 14),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                color: _brown,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
-        ],
-      ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFF75665B), fontSize: 9),
+        ),
+      ],
     );
   }
 
-  Widget _buildActivity(ExploreCategory category) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: _sand,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 13,
-                backgroundColor: _brown,
-                child: Icon(Icons.calendar_month, color: _cream, size: 15),
-              ),
-              const SizedBox(width: 7),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Aktivitas Terkait',
-                      style: TextStyle(
-                        color: _brown,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'Ikuti kegiatan menarik seputar budaya.',
-                      style: TextStyle(color: Color(0xFF75665B), fontSize: 8),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: _brown, size: 18),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: _cream,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(7),
-                  child: Image.asset(
-                    category.activityImage,
-                    width: 68,
-                    height: 48,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _gold,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Pertunjukan',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 7,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        category.activity,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _brown,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        category.activitySchedule,
-                        style: const TextStyle(
-                          color: Color(0xFF75665B),
-                          fontSize: 7,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 4),
-                FilledButton(
-                  onPressed: () =>
-                      widget.onOpenEvent(category.activityEventName),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _brown,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 26),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    textStyle: const TextStyle(fontSize: 7),
-                  ),
-                  child: const Text('Lihat Detail'),
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget _eventImage(CulturalEvent event, {required BoxFit fit}) {
+    final imagePath = event.imagePath.trim();
+    if (imagePath.isEmpty) return _imageFallback(event);
+
+    Widget imageFallback(
+      BuildContext context,
+      Object error,
+      StackTrace? stackTrace,
+    ) =>
+        _imageFallback(event);
+
+    return imagePath.startsWith('http')
+        ? Image.network(
+            imagePath,
+            fit: fit,
+            errorBuilder: imageFallback,
+          )
+        : Image.asset(
+            imagePath,
+            fit: fit,
+            errorBuilder: imageFallback,
+          );
+  }
+
+  Widget _imageFallback(CulturalEvent event) {
+    return ColoredBox(
+      color: const Color(0xFFD8C7AD),
+      child: Center(
+        child: Icon(_iconFor(event.iconKey), color: _brown, size: 38),
       ),
     );
   }

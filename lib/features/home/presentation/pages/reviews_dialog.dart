@@ -232,7 +232,7 @@ class _ReviewsDialogState extends State<ReviewsDialog> {
             padding: EdgeInsets.symmetric(vertical: 22),
             child: Center(
               child: Text(
-                'Belum ada ulasan',
+                'Belum ada ulasan dari pengunjung.',
                 style: TextStyle(color: _brown),
               ),
             ),

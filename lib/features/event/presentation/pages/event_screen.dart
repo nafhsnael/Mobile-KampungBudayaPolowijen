@@ -9,6 +9,7 @@ class EventScreen extends StatefulWidget {
   const EventScreen({
     this.onOpenProfile,
     this.openEventName,
+    this.openEventId,
     this.repository,
     this.refreshToken = 0,
     super.key,
@@ -16,6 +17,7 @@ class EventScreen extends StatefulWidget {
 
   final VoidCallback? onOpenProfile;
   final String? openEventName;
+  final String? openEventId;
   final EventRepository? repository;
   final int refreshToken;
 
@@ -35,6 +37,7 @@ class _EventScreenState extends State<EventScreen> {
   void initState() {
     super.initState();
     _controller = EventController(repository: widget.repository);
+    _controller.selectById(widget.openEventId);
     _controller.selectByName(widget.openEventName);
   }
 
@@ -42,7 +45,10 @@ class _EventScreenState extends State<EventScreen> {
   void didUpdateWidget(covariant EventScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final eventName = widget.openEventName;
-    if (eventName != null && eventName != oldWidget.openEventName) {
+    final eventId = widget.openEventId;
+    if (eventId != null && eventId != oldWidget.openEventId) {
+      _controller.selectById(eventId);
+    } else if (eventName != null && eventName != oldWidget.openEventName) {
       _controller.selectByName(eventName);
     }
     if (widget.refreshToken != oldWidget.refreshToken) {
@@ -600,7 +606,9 @@ class _EventScreenState extends State<EventScreen> {
             style: TextStyle(color: _gold, fontSize: 9),
           ),
           Text(
-            event.quota == null ? 'Kuota belum tersedia' : '${event.quota} Kursi',
+            event.quota == null
+                ? 'Kuota belum tersedia'
+                : '${event.quota} Kursi',
             style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
           const SizedBox(height: 10),

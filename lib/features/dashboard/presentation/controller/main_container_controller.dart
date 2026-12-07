@@ -23,6 +23,7 @@ class MainContainerController extends ChangeNotifier {
   bool showArticle = false;
   bool showExplore = false;
   String? openEventName;
+  String? openEventId;
   String? userName;
 
   /// Ambil nama dari sesi kalau belum dikirim lewat argumen route.
@@ -39,6 +40,7 @@ class MainContainerController extends ChangeNotifier {
     showArticle = false;
     showExplore = false;
     openEventName = null;
+    openEventId = null;
     _notify();
   }
 
@@ -76,6 +78,16 @@ class MainContainerController extends ChangeNotifier {
     showArticle = false;
     showExplore = false;
     openEventName = eventName;
+    openEventId = null;
+    _notify();
+  }
+
+  void openEventById(String eventId) {
+    selectedIndex = eventTabIndex;
+    showArticle = false;
+    showExplore = false;
+    openEventName = null;
+    openEventId = eventId;
     _notify();
   }
 

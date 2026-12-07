@@ -59,7 +59,7 @@ void main() {
     );
 
     final tabs = [
-      ('Home', 'Kegiatan terdekat'),
+      ('Home', 'Jelajahi Sekarang'),
       ('UMKM', 'Dukung UMKM Lokal'),
       ('Paket', 'Paket Kunjungan'),
       ('Event', 'Informasi & Kegiatan Budaya'),

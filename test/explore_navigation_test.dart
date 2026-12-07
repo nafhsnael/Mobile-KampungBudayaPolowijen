@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polowijen_mobile/features/home/presentation/pages/explore_screen.dart';
 import 'package:polowijen_mobile/features/dashboard/presentation/pages/main_container_screen.dart';
+import 'package:polowijen_mobile/features/event/data/event_repository.dart';
+import 'package:polowijen_mobile/features/event/domain/entities/cultural_event.dart';
 import 'package:polowijen_mobile/features/package/data/package_repository.dart';
 import 'package:polowijen_mobile/features/package/domain/entities/package_entities.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,7 +15,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('explore shows empty state without an API-backed category list',
+  testWidgets('explore shows empty state when Admin has no events',
       (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
@@ -22,12 +24,16 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ExploreScreen(onBack: () {}, onOpenEvent: (_) {}),
+        home: ExploreScreen(
+          onBack: () {},
+          onOpenEvent: (_) {},
+          repository: _EmptyEventRepository(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Jelajahi Polowijen'), findsOneWidget);
-    expect(find.text('Belum ada data budaya tersedia.'), findsOneWidget);
+    expect(find.text('Belum ada cerita tersedia.'), findsOneWidget);
     expect(find.text('Seni & Topeng'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -54,6 +60,11 @@ void main() {
     expect(packageRepository.loadCount, greaterThanOrEqualTo(2));
     expect(find.text('Paket hasil perubahan admin'), findsOneWidget);
   });
+}
+
+class _EmptyEventRepository extends EventRepository {
+  @override
+  Future<List<CulturalEvent>> getEvents() async => [];
 }
 
 class _ReloadablePackageRepository extends PackageRepository {
