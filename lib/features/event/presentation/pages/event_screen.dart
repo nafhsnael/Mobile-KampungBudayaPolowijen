@@ -163,9 +163,25 @@ class _EventScreenState extends State<EventScreen> {
             _buildCompactEvent(event),
             const SizedBox(height: 8),
           ],
+          if (_controller.historyEvents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Riwayat Event',
+              style: TextStyle(
+                color: _brown,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            for (final event in _controller.historyEvents) ...[
+              _buildCompactEvent(event),
+              const SizedBox(height: 8),
+            ],
+          ],
           const SizedBox(height: 2),
           const Text(
-            'Informasi jadwal, lokasi, dan tiket akan dilengkapi setelah tersedia.',
+            'Informasi waktu dan lokasi akan dilengkapi setelah tersedia.',
             style: TextStyle(
               color: Color(0xFF837469),
               fontSize: 9,
@@ -606,9 +622,7 @@ class _EventScreenState extends State<EventScreen> {
             style: TextStyle(color: _gold, fontSize: 9),
           ),
           Text(
-            event.quota == null
-                ? 'Kuota belum tersedia'
-                : '${event.quota} Kursi',
+            event.formattedEventCapacity,
             style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
           const SizedBox(height: 10),

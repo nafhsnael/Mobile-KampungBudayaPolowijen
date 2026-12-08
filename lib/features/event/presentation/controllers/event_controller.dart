@@ -18,8 +18,23 @@ class EventController extends ChangeNotifier {
   bool isLoading = true;
   String? errorMessage;
 
-  CulturalEvent? get featuredEvent => events.isEmpty ? null : events.first;
-  List<CulturalEvent> get otherEvents => events.skip(1).toList();
+  List<CulturalEvent> get upcomingEvents {
+    final upcoming =
+        events.where((event) => event.status != 'Completed').toList();
+    upcoming.sort((left, right) => left.date.compareTo(right.date));
+    return upcoming;
+  }
+
+  List<CulturalEvent> get historyEvents {
+    final history =
+        events.where((event) => event.status == 'Completed').toList();
+    history.sort((left, right) => right.date.compareTo(left.date));
+    return history;
+  }
+
+  CulturalEvent? get featuredEvent =>
+      upcomingEvents.isEmpty ? null : upcomingEvents.first;
+  List<CulturalEvent> get otherEvents => upcomingEvents.skip(1).toList();
 
   Future<void> refresh() async {
     isLoading = true;

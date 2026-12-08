@@ -12,6 +12,9 @@ class CulturalEvent {
     this.time,
     this.quota,
     this.price,
+    this.capacity,
+    this.ticketPrice,
+    this.status = 'Upcoming',
   });
 
   final String? id;
@@ -28,6 +31,9 @@ class CulturalEvent {
   final String? time;
   final int? quota;
   final int? price;
+  final String? capacity;
+  final String? ticketPrice;
+  final String status;
 
   static const _months = [
     'Jan',
@@ -48,8 +54,22 @@ class CulturalEvent {
   String get formattedDate =>
       '${date.day} ${_months[date.month - 1]} ${date.year}';
 
+  String get formattedCapacity {
+    final value = capacity?.trim();
+    if (value != null && value.isNotEmpty) return value;
+    return quota?.toString() ?? 'Belum ditentukan';
+  }
+
+  String get formattedEventCapacity {
+    final value = capacity?.trim();
+    if (value != null && value.isNotEmpty) return value;
+    return quota == null ? 'Kuota belum tersedia' : '$quota Kursi';
+  }
+
   /// Price label for the event.
   String get formattedPrice {
+    final value = ticketPrice?.trim();
+    if (value != null && value.isNotEmpty) return value;
     if (price == null) return 'Harga belum tersedia';
     final digits = price.toString();
     final buffer = StringBuffer();

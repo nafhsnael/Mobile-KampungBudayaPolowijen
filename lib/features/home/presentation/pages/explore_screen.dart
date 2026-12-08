@@ -467,7 +467,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 child: _buildEventFact(
                   Icons.people_outline,
                   'Kuota',
-                  event.quota?.toString() ?? 'Belum ditentukan',
+                  event.formattedCapacity,
                 ),
               ),
             ],

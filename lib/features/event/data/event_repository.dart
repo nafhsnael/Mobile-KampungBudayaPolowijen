@@ -22,13 +22,16 @@ class EventRepository {
         id: row['id']?.toString(),
         iconKey: row['iconKey']?.toString() ?? 'event',
         name: name,
-        subtitle: description.isEmpty ? name : description,
-        shortDescription: description.isEmpty ? name : description,
+        subtitle: description,
+        shortDescription: description,
         description: description,
         imagePath: row['posterUrl']?.toString() ?? '',
         date: date,
         quota: _parseInteger(capacity),
         price: _parseInteger(price),
+        capacity: capacity,
+        ticketPrice: price,
+        status: row['status']?.toString() ?? 'Upcoming',
       );
     }).toList();
   }

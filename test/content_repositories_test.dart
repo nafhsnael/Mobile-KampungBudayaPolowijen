@@ -23,8 +23,9 @@ void main() {
                 'description': 'Kegiatan budaya Polowijen.',
                 'eventDate': '2026-12-10',
                 'capacity': '75 Orang',
-                'price': 'Rp 50.000',
+                'price': 'Gratis',
                 'posterUrl': 'https://example.com/poster.jpg',
+                'status': 'Ongoing',
               },
             ],
           }),
@@ -40,7 +41,9 @@ void main() {
     expect(events.single.iconKey, 'dance');
     expect(events.single.date, DateTime(2026, 12, 10));
     expect(events.single.quota, 75);
-    expect(events.single.price, 50000);
+    expect(events.single.formattedCapacity, '75 Orang');
+    expect(events.single.formattedPrice, 'Gratis');
+    expect(events.single.status, 'Ongoing');
     expect(events.single.imagePath, 'https://example.com/poster.jpg');
   });
 
